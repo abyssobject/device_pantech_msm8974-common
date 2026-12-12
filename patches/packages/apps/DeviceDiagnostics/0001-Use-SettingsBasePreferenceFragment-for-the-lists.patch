@@ -1,0 +1,354 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 12 Dec 2026 19:15:47 +0900
+Subject: [PATCH] Use SettingsBasePreferenceFragment for the lists
+
+With the expressive design the row background of SettingsLib
+(settingslib_round_background_stateful) takes its shape and ripple from
+the state that SettingsPreferenceGroupAdapter sets. A plain
+PreferenceFragmentCompat has another adapter: the rows fell through to the
+default item, whose ripple colour is an AppCompat attribute that the theme
+does not have, and RippleDrawable kept its initial magenta while a row was
+held. SettingsBasePreferenceFragment brings the adapter, and with it the
+highlight colour of the system theme and the row shapes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ibf6f0d033f738fe9711b9e86d10bdb26d22195ac
+---
+ .../java/com/android/devicediagnostics/BatteryActivity.kt     | 4 ++--
+ .../java/com/android/devicediagnostics/DiagnosticsActivity.kt | 4 ++--
+ .../devicediagnostics/DisplayAttestationResultFragment.kt     | 4 ++--
+ .../com/android/devicediagnostics/DisplayResultFragment.kt    | 4 ++--
+ .../com/android/devicediagnostics/EvaluationModeActivity.kt   | 4 ++--
+ .../main/java/com/android/devicediagnostics/MainActivity.kt   | 4 ++--
+ .../java/com/android/devicediagnostics/StorageActivity.kt     | 4 ++--
+ .../devicediagnostics/evaluated/EvaluationFinalizeActivity.kt | 4 ++--
+ .../android/devicediagnostics/evaluated/QrCodeScanActivity.kt | 4 ++--
+ .../devicediagnostics/evaluated/ScreenTestFinalizeActivity.kt | 4 ++--
+ .../devicediagnostics/evaluated/ScreenTestIntroActivity.kt    | 4 ++--
+ .../devicediagnostics/evaluated/TouchTestFinalizeActivity.kt  | 4 ++--
+ .../devicediagnostics/evaluated/TouchTestIntroActivity.kt     | 4 ++--
+ .../devicediagnostics/trusted/QrCodeDisplayActivity.kt        | 4 ++--
+ .../devicediagnostics/trusted/WaitForResultsActivity.kt       | 4 ++--
+ 15 files changed, 30 insertions(+), 30 deletions(-)
+
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/BatteryActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/BatteryActivity.kt
+index 4f51691..88cba63 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/BatteryActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/BatteryActivity.kt
+@@ -25,10 +25,10 @@ import android.os.Bundle
+ import android.util.AttributeSet
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.Protos.BatteryInfo
+ import com.android.devicediagnostics.evaluated.getBatteryInfo
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ import com.android.settingslib.widget.UsageProgressBarPreference
+ import kotlin.math.max
+ 
+@@ -44,7 +44,7 @@ fun legacyHealthToStringId(value: Int): Int {
+ }
+ 
+ class BatteryInfoFragment(private val diagnostics: BatteryInfo, private val launchLevel: Int) :
+-    PreferenceFragmentCompat() {
++    SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.battery_preferences, rootKey)
+ 
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DiagnosticsActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DiagnosticsActivity.kt
+index af3d0fb..a96eaae 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DiagnosticsActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DiagnosticsActivity.kt
+@@ -17,10 +17,10 @@ package com.android.devicediagnostics
+ 
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class DiagnosticsModeFragment : PreferenceFragmentCompat() {
++class DiagnosticsModeFragment : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.diagnostics_landing, rootKey)
+     }
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayAttestationResultFragment.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayAttestationResultFragment.kt
+index 5761955..5aa2b59 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayAttestationResultFragment.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayAttestationResultFragment.kt
+@@ -17,7 +17,7 @@ package com.android.devicediagnostics
+ 
+ import android.os.Bundle
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ import com.google.android.attestation.AuthorizationList
+ import com.google.android.attestation.ParsedAttestationRecord
+ import java.util.Optional
+@@ -25,7 +25,7 @@ import java.util.Optional
+ class DisplayAttestationResultFragment(
+     private val record: ParsedAttestationRecord,
+     private val result: AttestationResult,
+-) : PreferenceFragmentCompat() {
++) : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.attestation_details, rootKey)
+ 
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayResultFragment.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayResultFragment.kt
+index cba4f77..a03cf5f 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayResultFragment.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/DisplayResultFragment.kt
+@@ -18,9 +18,9 @@ package com.android.devicediagnostics
+ import android.content.Intent
+ import android.os.Bundle
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.Protos.DeviceReport
+ import com.android.devicediagnostics.trusted.QrCodeDisplayActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ import com.google.android.attestation.ParsedAttestationRecord
+ 
+ private const val TAG = "DisplayResultFragment"
+@@ -28,7 +28,7 @@ private const val TAG = "DisplayResultFragment"
+ class DisplayResultFragment(
+     private val report: DeviceReport,
+     private val attestation: AttestationController
+-) : PreferenceFragmentCompat(), AttestationController.Callbacks {
++) : SettingsBasePreferenceFragment(), AttestationController.Callbacks {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_trusted_display_result, rootKey)
+ 
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/EvaluationModeActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/EvaluationModeActivity.kt
+index 21e1e13..1fe8813 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/EvaluationModeActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/EvaluationModeActivity.kt
+@@ -21,11 +21,11 @@ import android.os.Bundle
+ import android.provider.Settings
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.evaluated.QrCodeScanActivity
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class EvaluationModeFragment : PreferenceFragmentCompat() {
++class EvaluationModeFragment : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.evaluation_mode_landing, rootKey)
+     }
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/MainActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/MainActivity.kt
+index 40a2f18..340b113 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/MainActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/MainActivity.kt
+@@ -18,10 +18,10 @@ package com.android.devicediagnostics
+ 
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class MainFragment : PreferenceFragmentCompat() {
++class MainFragment : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_main, rootKey)
+     }
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
+index 015bce4..80cae0c 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
+@@ -23,14 +23,14 @@ import android.text.format.Formatter
+ import android.util.AttributeSet
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.Protos.StorageInfo
+ import com.android.devicediagnostics.evaluated.getStorageInfo
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ import com.android.settingslib.widget.UsageProgressBarPreference
+ import java.text.NumberFormat
+ 
+-class StorageInfoFragment(private var diagnostics: StorageInfo) : PreferenceFragmentCompat() {
++class StorageInfoFragment(private var diagnostics: StorageInfo) : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.storage_preferences, rootKey)
+ 
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/EvaluationFinalizeActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/EvaluationFinalizeActivity.kt
+index 4add447..b9562c7 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/EvaluationFinalizeActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/EvaluationFinalizeActivity.kt
+@@ -26,7 +26,6 @@ import android.widget.LinearLayout
+ import android.widget.TextView
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.AttestationController
+ import com.android.devicediagnostics.DisplayResultFragment
+@@ -35,10 +34,11 @@ import com.android.devicediagnostics.Protos.DeviceReport
+ import com.android.devicediagnostics.R
+ import com.android.devicediagnostics.runInBackground
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+ private const val TAG = "EvaluationFinalize"
+ 
+-class EvaluationFinalizeFragment(private val ok: Boolean) : PreferenceFragmentCompat() {
++class EvaluationFinalizeFragment(private val ok: Boolean) : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_evaluated_done, rootKey)
+         findPreference<Preference>("Done")!!.also {
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/QrCodeScanActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/QrCodeScanActivity.kt
+index 34e729c..3f42d98 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/QrCodeScanActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/QrCodeScanActivity.kt
+@@ -30,7 +30,6 @@ import android.view.View
+ import android.view.ViewOutlineProvider
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.PermissionsHelper
+ import com.android.devicediagnostics.Protos.TrustedDeviceInfo
+@@ -40,9 +39,10 @@ import com.android.devicediagnostics.bluetooth.BluetoothConnectionData
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+ import com.android.settingslib.qrcode.QrCamera
+ import com.android.settingslib.widget.LayoutPreference
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+ class QrCodeScanFragment(private val callbacks: Callbacks) :
+-    TextureView.SurfaceTextureListener, QrCamera.ScannerCallback, PreferenceFragmentCompat() {
++    TextureView.SurfaceTextureListener, QrCamera.ScannerCallback, SettingsBasePreferenceFragment() {
+     private var textureView: TextureView? = null
+     private var mCamera: QrCamera? = null
+ 
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestFinalizeActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestFinalizeActivity.kt
+index 54f9082..59ec182 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestFinalizeActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestFinalizeActivity.kt
+@@ -19,11 +19,11 @@ package com.android.devicediagnostics.evaluated
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.R
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class ScreenTestFinalizeFragment() : PreferenceFragmentCompat() {
++class ScreenTestFinalizeFragment() : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_evaluated_screen_test_finalize, rootKey)
+         findPreference<Preference>("Good")?.setOnPreferenceClickListener {
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestIntroActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestIntroActivity.kt
+index 02c1dca..b0a2b8c 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestIntroActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/ScreenTestIntroActivity.kt
+@@ -19,12 +19,12 @@ package com.android.devicediagnostics.evaluated
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.R
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class ScreenTestIntroFragment() : PreferenceFragmentCompat() {
++class ScreenTestIntroFragment() : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_evaluated_screen_test, rootKey)
+         findPreference<Preference>("title")!!.also {
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestFinalizeActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestFinalizeActivity.kt
+index 74f2002..6d3d268 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestFinalizeActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestFinalizeActivity.kt
+@@ -19,11 +19,11 @@ package com.android.devicediagnostics.evaluated
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.R
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class TouchTestFinalizeFragment() : PreferenceFragmentCompat() {
++class TouchTestFinalizeFragment() : SettingsBasePreferenceFragment() {
+ 
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_evaluated_touch_test_finalize, rootKey)
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestIntroActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestIntroActivity.kt
+index a3ba567..ed9f519 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestIntroActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/evaluated/TouchTestIntroActivity.kt
+@@ -19,12 +19,12 @@ package com.android.devicediagnostics.evaluated
+ import android.os.Bundle
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.R
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+-class TouchTestIntroFragment() : PreferenceFragmentCompat() {
++class TouchTestIntroFragment() : SettingsBasePreferenceFragment() {
+     fun constructor() {}
+ 
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/QrCodeDisplayActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/QrCodeDisplayActivity.kt
+index c8d441a..9b00f57 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/QrCodeDisplayActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/QrCodeDisplayActivity.kt
+@@ -24,7 +24,6 @@ import android.view.View
+ import android.widget.ImageView
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.PermissionsHelper
+ import com.android.devicediagnostics.Protos.DeviceReport
+@@ -34,6 +33,7 @@ import com.android.devicediagnostics.bluetooth.BluetoothConnectionData
+ import com.android.devicediagnostics.bluetooth.BluetoothServer
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+ import com.android.settingslib.widget.LayoutPreference
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ import com.google.protobuf.ByteString
+ import com.google.zxing.BarcodeFormat
+ import com.google.zxing.qrcode.QRCodeWriter
+@@ -53,7 +53,7 @@ private fun displayQrCode(connectionData: BluetoothConnectionData): Bitmap {
+     return bmp
+ }
+ 
+-class QrCodeDisplayFragment() : PreferenceFragmentCompat(), BluetoothServer.StartListener {
++class QrCodeDisplayFragment() : SettingsBasePreferenceFragment(), BluetoothServer.StartListener {
+     private var connectionData: BluetoothConnectionData? = null
+     private var state: TrustedState? = null
+     private var viewCreated: Boolean = false
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/WaitForResultsActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/WaitForResultsActivity.kt
+index 6089d8a..790ea96 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/WaitForResultsActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/trusted/WaitForResultsActivity.kt
+@@ -21,17 +21,17 @@ import android.os.Bundle
+ import android.util.Log
+ import androidx.fragment.app.commit
+ import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+ import com.android.devicediagnostics.ApplicationInterface
+ import com.android.devicediagnostics.PermissionsHelper
+ import com.android.devicediagnostics.Protos.BluetoothPacket
+ import com.android.devicediagnostics.R
+ import com.android.devicediagnostics.bluetooth.BluetoothServer
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+ private const val TAG = "WaitForResultsActivity"
+ 
+-class WaitForResultFragment() : PreferenceFragmentCompat() {
++class WaitForResultFragment() : SettingsBasePreferenceFragment() {
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.preferences_trusted_scan, rootKey)
+     }

@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 12 Dec 2026 19:15:47 +0900
+Subject: [PATCH] display: modes that cannot be switched invisibly are not for
+ apps to switch
+
+The refresh rate switching type is "within groups" unless the user setting
+says otherwise, i.e. apps may change the display mode because a switch is
+taken to be invisible. On a panel where each switch is a full modeset the
+screen goes black instead. The most frequent case is the camera: the
+window manager gives every app with an active camera a range of at most
+60 Hz, so with 75 Hz selected in the settings opening a camera, changing
+between the cameras and leaving it each blanked the panel for half a
+second (measured: 75 -> 60 -> 75 -> 60, vblank gaps of 470 to 580 ms).
+
+Add config_defaultRefreshRateSwitchingType so that such a device can
+state it ("render frame rate only"), and leave the refresh rate range of
+the apps out of the mode selection when the switching type excludes mode
+switches. The settings, battery saver and the thermal limits still select
+the mode. The default is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I20bc1d3889f5ef82fd51ec565f1627bc5dcb60b3
+---
+ core/res/res/values/config.xml                 |  8 ++++++++
+ core/res/res/values/symbols.xml                |  1 +
+ .../display/mode/DisplayModeDirector.java      | 18 +++++++++++++-----
+ 3 files changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 8700c492f..a4cfd77e9 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -5874,6 +5874,14 @@
+          non-zero. -->
+     <integer name="config_defaultPeakRefreshRate">0</integer>
+ 
++    <!-- The default refresh rate switching type (DisplayManager.SWITCHING_TYPE_*): what requests of
++         apps and the content of the screen may change. 1 (within groups) relies on the switches
++         between the display modes of one config group being invisible. A display whose modes can
++         only be changed with a visible interruption sets 3 (render frame rate only): the display
++         mode then follows the refresh rate settings and the system (battery saver, temperature)
++         but not the apps. Settings.Secure.MATCH_CONTENT_FRAME_RATE overrides this. -->
++    <integer name="config_defaultRefreshRateSwitchingType">1</integer>
++
+     <!-- External display peak refresh rate for the given device. Change this value if you want to
+          prevent the framework from using higher refresh rates, even if display modes with higher
+          refresh rates are available from hardware composer. Only has an effect if this value and
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+index abb2ff71b..653109638 100644
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -4617,6 +4617,7 @@
+   <!-- For high refresh rate displays -->
+   <java-symbol type="integer" name="config_defaultRefreshRate" />
+   <java-symbol type="integer" name="config_defaultPeakRefreshRate" />
++  <java-symbol type="integer" name="config_defaultRefreshRateSwitchingType" />
+   <java-symbol type="integer" name="config_externalDisplayPeakRefreshRate" />
+   <java-symbol type="integer" name="config_externalDisplayPeakWidth" />
+   <java-symbol type="integer" name="config_externalDisplayPeakHeight" />
+diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+index b14448356..b071d3b56 100644
+--- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
++++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+@@ -231,6 +231,8 @@ public class DisplayModeDirector {
+         mSystemRequestObserver = mInjector.getSystemRequestObserver(mVotesStorage);
+         mAlwaysRespectAppRequest = false;
+         mSupportsFrameRateOverride = injector.supportsFrameRateOverride();
++        mModeSwitchingType = context.getResources().getInteger(
++                R.integer.config_defaultRefreshRateSwitchingType);
+     }
+ 
+     /**
+@@ -303,6 +305,17 @@ public class DisplayModeDirector {
+                 return new DesiredDisplayModeSpecs();
+             }
+ 
++            boolean modeSwitchingDisabled =
++                    mModeSwitchingType == DisplayManager.SWITCHING_TYPE_NONE
++                            || mModeSwitchingType
++                                == DisplayManager.SWITCHING_TYPE_RENDER_FRAME_RATE_ONLY;
++            if (modeSwitchingDisabled) {
++                // The refresh rate range of an app, which is also what the window manager asks for
++                // on behalf of every app that uses a camera (at most 60 Hz), must not select another
++                // display mode either: the switch would be visible, twice for each camera session.
++                votes.remove(Vote.PRIORITY_APP_REQUEST_RENDER_FRAME_RATE_RANGE);
++            }
++
+             List<Display.Mode> availableModes = new ArrayList<>();
+             availableModes.add(defaultMode);
+             VoteSummary primarySummary = new VoteSummary(isVrrSupportedLocked(displayId),
+@@ -373,11 +386,6 @@ public class DisplayModeDirector {
+                         ranges, ranges, mBrightnessObserver.getIdleScreenRefreshRateConfig());
+             }
+ 
+-            boolean modeSwitchingDisabled =
+-                    mModeSwitchingType == DisplayManager.SWITCHING_TYPE_NONE
+-                            || mModeSwitchingType
+-                                == DisplayManager.SWITCHING_TYPE_RENDER_FRAME_RATE_ONLY;
+-
+             if (modeSwitchingDisabled || primarySummary.disableRefreshRateSwitching) {
+                 float fps = baseMode.getRefreshRate();
+                 primarySummary.disableModeSwitching(fps);
