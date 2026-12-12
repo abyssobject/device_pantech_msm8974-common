@@ -17,15 +17,19 @@ Add config_defaultRefreshRateSwitchingType so that such a device can
 state it ("render frame rate only"), and leave the refresh rate range of
 the apps out of the mode selection when the switching type excludes mode
 switches. The settings, battery saver and the thermal limits still select
-the mode. The default is unchanged.
+the mode: with switches disabled the base mode is now chosen among the
+modes within the limits. It used to be the default mode, which at 75 Hz
+cannot render 60 fps, so the 60 Hz limit of battery saver was dropped.
+The default is unchanged.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Change-Id: I20bc1d3889f5ef82fd51ec565f1627bc5dcb60b3
 ---
- core/res/res/values/config.xml                 |  8 ++++++++
- core/res/res/values/symbols.xml                |  1 +
- .../display/mode/DisplayModeDirector.java      | 18 +++++++++++++-----
- 3 files changed, 22 insertions(+), 5 deletions(-)
+ core/res/res/values/config.xml                |  8 ++++++
+ core/res/res/values/symbols.xml               |  1 +
+ .../display/mode/DisplayModeDirector.java     | 25 +++++++++++++++----
+ .../server/display/mode/VoteSummary.java      | 16 ++++++++++++
+ 4 files changed, 45 insertions(+), 5 deletions(-)
 
 diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
 index 8700c492f..a4cfd77e9 100644
@@ -59,7 +63,7 @@ index abb2ff71b..653109638 100644
    <java-symbol type="integer" name="config_externalDisplayPeakWidth" />
    <java-symbol type="integer" name="config_externalDisplayPeakHeight" />
 diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
-index b14448356..b071d3b56 100644
+index b14448356..8635b3ade 100644
 --- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
 +++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
 @@ -231,6 +231,8 @@ public class DisplayModeDirector {
@@ -89,7 +93,21 @@ index b14448356..b071d3b56 100644
              List<Display.Mode> availableModes = new ArrayList<>();
              availableModes.add(defaultMode);
              VoteSummary primarySummary = new VoteSummary(isVrrSupportedLocked(displayId),
-@@ -373,11 +386,6 @@ public class DisplayModeDirector {
+@@ -354,6 +367,13 @@ public class DisplayModeDirector {
+ 
+             appRequestSummary.limitRefreshRanges(primarySummary);
+ 
++            if (modeSwitchingDisabled) {
++                // SurfaceFlinger stays in the base mode. A frame rate limit (battery saver,
++                // temperature) is only kept if that mode is within it: otherwise the default mode
++                // would be taken, and the limit dropped when the mode cannot render at that rate.
++                availableModes = primarySummary.preferModesWithinRenderRange(availableModes);
++            }
++
+             Display.Mode baseMode = primarySummary.selectBaseMode(availableModes, defaultMode);
+             if (mVotesStatsReporter != null) {
+                 mVotesStatsReporter.reportVotesActivated(displayId, lowestConsideredPriority,
+@@ -373,11 +393,6 @@ public class DisplayModeDirector {
                          ranges, ranges, mBrightnessObserver.getIdleScreenRefreshRateConfig());
              }
  
@@ -101,3 +119,30 @@ index b14448356..b071d3b56 100644
              if (modeSwitchingDisabled || primarySummary.disableRefreshRateSwitching) {
                  float fps = baseMode.getRefreshRate();
                  primarySummary.disableModeSwitching(fps);
+diff --git a/services/core/java/com/android/server/display/mode/VoteSummary.java b/services/core/java/com/android/server/display/mode/VoteSummary.java
+index 840b93016..f7190328c 100644
+--- a/services/core/java/com/android/server/display/mode/VoteSummary.java
++++ b/services/core/java/com/android/server/display/mode/VoteSummary.java
+@@ -166,6 +166,22 @@ final class VoteSummary {
+         return availableModes;
+     }
+ 
++    /**
++     * The modes whose refresh rate is itself within the render frame rate range, or all of them if
++     * there is none.
++     */
++    List<Display.Mode> preferModesWithinRenderRange(List<Display.Mode> availableModes) {
++        ArrayList<Display.Mode> result = new ArrayList<>();
++        for (Display.Mode mode : availableModes) {
++            float refreshRate = mode.getRefreshRate();
++            if (refreshRate >= minRenderFrameRate - FLOAT_TOLERANCE
++                    && refreshRate <= maxRenderFrameRate + FLOAT_TOLERANCE) {
++                result.add(mode);
++            }
++        }
++        return result.isEmpty() ? availableModes : result;
++    }
++
+     Display.Mode selectBaseMode(List<Display.Mode> availableModes, Display.Mode defaultMode) {
+         // The base mode should be as close as possible to the app requested mode. Since all the
+         // available modes already have the same size, we just need to look for a matching refresh
