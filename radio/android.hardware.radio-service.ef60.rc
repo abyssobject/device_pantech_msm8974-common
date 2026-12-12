@@ -1,4 +1,4 @@
-# Started together with the modem (init.ef60.rc, persist.vendor.ef60.modem=1). The service waits
+# Started together with the modem (init.msm8974.rc, persist.vendor.ef60.modem=1). The service waits
 # for the modem's control port and publishes the radio HALs only then.
 service vendor.radio-ef60 /vendor/bin/hw/android.hardware.radio-service.ef60
     class main

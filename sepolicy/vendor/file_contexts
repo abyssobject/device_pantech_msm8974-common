@@ -21,7 +21,6 @@
 /dev/video[0-9]+                                           u:object_r:video_device:s0
 # Camera HAL (camera/): the qcom-camss media controller and its sub-devices; the capture video
 # nodes are video_device like the codec's
-/(vendor|system/vendor)/bin/hw/android\.hardware\.camera\.provider\.ef60 u:object_r:hal_camera_default_exec:s0
 /dev/media[0-9]+                                           u:object_r:camera_device:s0
 /dev/v4l-subdev[0-9]+                                      u:object_r:camera_device:s0
 /dev/dri(/.*)?                                             u:object_r:gpu_device:s0
@@ -35,23 +34,14 @@
 /mnt/vendor/persist(/.*)?                                  u:object_r:mnt_vendor_file:s0
 /data/vendor/rmtfs(/.*)?                                   u:object_r:rmtfs_data_file:s0
 /firmware(/.*)?                                            u:object_r:firmware_file:s0
-/(vendor|system/vendor)/bin/hw/android\.hardware\.light-service\.ef60 u:object_r:hal_light_default_exec:s0
-# dynamic RGB illumination: music colours, audio HAL -> lights HAL
-/dev/socket/ef60_musicled                                              u:object_r:ef60_musicled_socket:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.thermal-service\.ef60 u:object_r:hal_thermal_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.vibrator-service\.ef60 u:object_r:hal_vibrator_default_exec:s0
-/(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.ef60 u:object_r:hal_sensors_default_exec:s0
-/(vendor|system/vendor)/bin/ef60-sns-regd                  u:object_r:ef60_sns_regd_exec:s0
 /(vendor|system/vendor)/bin/ef60-btaddr                    u:object_r:ef60_btaddr_exec:s0
-/(vendor|system/vendor)/bin/ef60-chargerd                  u:object_r:ef60_chargerd_exec:s0
 /(vendor|system/vendor)/bin/ef60-timekeepd                 u:object_r:ef60_timekeepd_exec:s0
 /data/vendor/ef60_time(/.*)?                               u:object_r:ef60_time_data_file:s0
 /(vendor|system/vendor)/bin/ef60-rproc\.sh                 u:object_r:ef60_rproc_exec:s0
 /(vendor|system/vendor)/bin/ef60-gpu-gate\.sh              u:object_r:ef60_gpu_gate_exec:s0
-/(vendor|system/vendor)/bin/ef60-vibnode\.sh               u:object_r:ef60_vibnode_exec:s0
 /data/vendor/ef60_gpu(/.*)?                                u:object_r:ef60_gpu_data_file:s0
-/data/vendor/ef60_bl(/.*)?                                 u:object_r:ef60_bl_data_file:s0
-/data/vendor/sensors(/.*)?                                u:object_r:sensors_vendor_data_file:s0
 
 # --- 2026-11-29 policy round 1 (from device-logs/avc_all-gpu76.txt, avc-detail.txt) ---
 # HAL services that were running in the init domain (executables had no label)
@@ -79,7 +69,6 @@
 /system/vendor/odm/etc/selinux/odm_seapp_contexts                                               u:object_r:seapp_contexts_file:s0
 /system/vendor/odm/etc/selinux/odm_mac_permissions\.xml                                         u:object_r:mac_perms_file:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.usb\.gadget-service\.ef60                     u:object_r:hal_usb_gadget_default_exec:s0
-/(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.ef60                          u:object_r:hal_health_default_exec:s0
 /dev/rfkill                                                                                  u:object_r:ef60_rfkill_device:s0
 
 # /vendor is /system/vendor here. The platform labels /(odm|vendor/odm)/etc as vendor_configs_file,
@@ -97,7 +86,5 @@
 # was system_data_file and every event log write failed (12-07)
 /data/nfc(/.*)?                                            u:object_r:nfc_data_file:s0
 /data/vendor/nfc(/.*)?                                     u:object_r:nfc_vendor_data_file:s0
-# Gatekeeper sharing the KeyMint HMAC key (device/pantech/ef60/gatekeeper)
+# Gatekeeper sharing the KeyMint HMAC key (device/pantech/msm8974-common/gatekeeper)
 /(vendor|system/vendor)/bin/hw/android\.hardware\.gatekeeper-service\.ef60                u:object_r:hal_gatekeeper_default_exec:s0
-/(vendor|system/vendor)/bin/hw/android\.hardware\.power-service\.ef60    u:object_r:hal_power_default_exec:s0
-/(vendor|system/vendor)/bin/hw/vendor\.lineage\.touch-service\.ef60    u:object_r:hal_lineage_touch_default_exec:s0

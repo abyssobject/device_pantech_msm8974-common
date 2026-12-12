@@ -51,7 +51,7 @@ std::string functionLink(int index) {
     return std::string(kConfig) + "f" + std::to_string(index);
 }
 
-// adbd's sys.usb.ffs.ready as copied by init (init.ef60.usb.rc): vendor processes may not read
+// adbd's sys.usb.ffs.ready as copied by init (init.msm8974.usb.rc): vendor processes may not read
 // the platform property (ffs_control_prop, neverallow in system/sepolicy property.te). init
 // copies every set, also an unchanged "1", so the copy's serial changes whenever adbd's does.
 constexpr char kAdbReady[] = "vendor.usb.ffs.ready";

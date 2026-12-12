@@ -1,49 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pantech ef60 framework overlay (mainline Linux 7.x) -->
+<!-- Pantech MSM8974 framework overlay (mainline Linux 7.x) -->
 <resources>
-    <!-- Display: 5.0" 1080x1920, DCS backlight 0..255 -->
-    <integer name="config_screenBrightnessSettingMinimum">5</integer>
-    <integer name="config_screenBrightnessSettingMaximum">255</integer>
-    <integer name="config_screenBrightnessSettingDefault">110</integer>
-    <!-- Automatic brightness: APDS-9930 light sensor (sensors-ef60). With this false the
-         Settings toggle only stored the mode and DisplayPowerController kept the manual
-         policy (mBrightnessReason=manual, mLightSensor=null in auto mode).
-         Lux zones and levels: Pantech msm8974-common overlay. -->
-    <bool name="config_automatic_brightness_available">true</bool>
-    <integer-array name="config_autoBrightnessLevels">
-        <item>10</item>
-        <item>50</item>
-        <item>100</item>
-        <item>200</item>
-        <item>400</item>
-        <item>500</item>
-        <item>800</item>
-        <item>1000</item>
-        <item>1600</item>
-        <item>3000</item>
-        <item>10000</item>
-    </integer-array>
-    <integer-array name="config_autoBrightnessLcdBacklightValues">
-        <item>14</item>
-        <item>28</item>
-        <item>37</item>
-        <item>51</item>
-        <item>71</item>
-        <item>80</item>
-        <item>96</item>
-        <item>108</item>
-        <item>144</item>
-        <item>181</item>
-        <item>254</item>
-        <item>255</item>
-    </integer-array>
-
-    <!-- Navigation: 3-button by default; gesture nav stays selectable in Settings -->
-    <integer name="config_navBarInteractionMode">0</integer>
-    <bool name="config_showNavigationBar">true</bool>
-
-    <!-- 2 GB RAM: keep fewer cached processes, rely on zRAM (2048 MB) + PSI lmkd -->
-    <integer name="config_lowMemoryKillerMinFreeKbytesAdjust">-1</integer>
+    <!-- no full-screen blur passes on the Adreno 330 -->
     <bool name="config_enableBackgroundBlurs">false</bool>
 
     <!-- Doze / suspend -->
@@ -52,24 +10,6 @@
 
     <!-- USB / MTP -->
     <bool name="config_usbChargingMessage">true</bool>
-
-    <!-- Wi-Fi: configured in the Wi-Fi module overlay (rro_overlays/Ef60WifiOverlay); the
-         framework-res copies of those values are not read by the Wi-Fi service. -->
-
-    <!-- Vibrator: ISA1200 through the input force-feedback vibrator HAL -->
-    <bool name="config_hapticFeedbackEnabled">true</bool>
-
-    <!-- RGB notification LED (LP5523, lights HAL NOTIFICATIONS / ATTENTION / BATTERY) -->
-    <bool name="config_intrusiveNotificationLed">true</bool>
-
-    <!-- Audio jack: the WCD9320 codec driver reports plug state through the input
-         device "ef60 Headset Jack" (SW_HEADPHONE_INSERT / SW_MICROPHONE_INSERT /
-         SW_LINEOUT_INSERT); there is no legacy h2w switch uevent. -->
-    <bool name="config_useDevInputEventForAudioJack">true</bool>
-
-    <!-- Smart cover: Hall IC on gpio9 reports SW_LID (gpio-keys "smart_cover"); closing
-         the cover puts the device to sleep, as in the stock msm8974-common overlay. -->
-    <bool name="config_lidControlsSleep">true</bool>
 
     <!-- Rear swipe fingerprint sensor: id 0, fingerprint (2), BIOMETRIC_WEAK (0xff).
          The matcher runs in the normal world (no TEE), so it cannot be STRONG. -->
@@ -89,9 +29,4 @@
         <item>LONGTERM_PSDS_SERVER_2=https://xtrapath5.izatcloud.net/xtra2.bin</item>
         <item>LONGTERM_PSDS_SERVER_3=https://xtrapath6.izatcloud.net/xtra2.bin</item>
     </string-array>
-
-    <!-- Settings > Display > Tap to wake: the maXTouch controller waits for a double tap in its
-         slow idle scan while the panel is off (kernel atmel_mxt_ts, power HAL
-         Mode::DOUBLE_TAP_TO_WAKE). Off by default, as in AOSP. -->
-    <bool name="config_supportDoubleTapWake">true</bool>
 </resources>

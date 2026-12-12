@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * USB gadget HAL for the ef60 (mainline chipidea UDC, plain configfs gadget "g1" created by
- * init.ef60.usb.rc): ADB, MTP and PTP as FunctionFS functions.
+ * init.msm8974.usb.rc): ADB, MTP and PTP as FunctionFS functions.
  */
 
 #pragma once

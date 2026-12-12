@@ -1,6 +1,6 @@
-# init.ef60.rc (early-init): /proc/sys/kernel/sched_util_clamp_min_rt_default 0
+# init.msm8974.rc (early-init): /proc/sys/kernel/sched_util_clamp_min_rt_default 0
 allow vendor_init proc_sched:file w_file_perms;
-# init.ef60.rc (init): the stall recorder - two ftrace instances of the device's own
+# init.msm8974.rc (init): the stall recorder - two ftrace instances of the device's own
 # (ef60fast, ef60slow) and the list of instances the kernel dumps on a panic
 allow vendor_init debugfs_tracing_instances:dir create_dir_perms;
 # create: init opens with O_CREAT and tracefs makes the event files on first lookup - the

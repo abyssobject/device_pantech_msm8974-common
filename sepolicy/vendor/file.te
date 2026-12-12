@@ -14,26 +14,17 @@ type ef60_sysfs_emmc, fs_type, sysfs_type;
 # eMMC I/O statistics and EXT_CSD life time attributes, read by the health HAL (health/main.cpp)
 type ef60_sysfs_emmc_stat, fs_type, sysfs_type;
 
-# /proc/sys/kernel/firmware_config: init.ef60.rc forces the sysfs firmware fallback (without it
+# /proc/sys/kernel/firmware_config: init.msm8974.rc forces the sysfs firmware fallback (without it
 # no firmware loads on Linux 7, see the rc file). The platform's proc_firmware_config is private
 # below board API 202604, so the files get a device type.
 type ef60_proc_firmware_config, fs_type, proc_type;
 
-# /proc/sys/vm/swappiness, set by init.ef60.rc for zRAM (nothing in the platform reads the file)
+# /proc/sys/vm/swappiness, set by init.msm8974.rc for zRAM (nothing in the platform reads the file)
 type ef60_proc_swappiness, fs_type, proc_type;
 
-# /proc/sys/kernel/ftrace_dump_on_oops: init.ef60.rc names the stall recorder instances the
+# /proc/sys/kernel/ftrace_dump_on_oops: init.msm8974.rc names the stall recorder instances the
 # kernel dumps on a panic (nothing in the platform reads or writes the file)
 type ef60_proc_ftrace_dump, fs_type, proc_type;
-
-# smb347 driver attribute ef60_charge_mode (charging state, written by ef60-chargerd)
-type ef60_sysfs_charge_mode, fs_type, sysfs_type;
-
-# smb347-usb charge_control_{start,end}_threshold (charging limit, written by the Lineage health HAL)
-type ef60_sysfs_charge_limit, fs_type, sysfs_type;
-
-# HS PHY charger_type (BC1.2 result, read by ef60-chargerd)
-type ef60_sysfs_usb_charger_type, fs_type, sysfs_type;
 
 # /data/vendor/ef60_time: the offset between real time and the RTC counter (ef60-timekeepd)
 type ef60_time_data_file, file_type, data_file_type;
@@ -41,26 +32,5 @@ type ef60_time_data_file, file_type, data_file_type;
 # /data/vendor/ef60_gpu: GPU boot markers and fallback note (ef60-gpu-gate.sh)
 type ef60_gpu_data_file, file_type, data_file_type;
 
-# /data/vendor/ef60_bl: backlight level kept for the next boot (lights HAL)
-type ef60_bl_data_file, file_type, data_file_type;
-
 # /dev/fpc1080: FPC1080 swipe fingerprint sensor (frames of one swipe)
 type fpc1080_device, dev_type;
-
-# maXTouch touchscreen wake_gesture (Tap to wake, written by the power HAL)
-type ef60_sysfs_tap_to_wake, fs_type, sysfs_type;
-
-# The hardware keys switches written by the LineageOS touch HAL (IKeyDisabler):
-# gpio-keys/disabled_keys (Home) and the touchscreen's keys_enabled (touch keys)
-type ef60_sysfs_hw_keys, fs_type, sysfs_type;
-
-# leds-lp5523 boot_rainbow (home key boot rainbow, ended by init when the boot has finished).
-# Android ends it from /vendor/etc/init (vendor_init, may write any sysfs file); the recovery's
-# rc file is read by init itself, which may not write files of the generic sysfs type:
-# "avc: denied { write } comm="init" name="boot_rainbow" scontext=u:r:init:s0
-# tcontext=u:object_r:sysfs:s0" - the rainbow kept running in the recovery.
-type ef60_sysfs_boot_led, fs_type, sysfs_type;
-allow init ef60_sysfs_boot_led:file w_file_perms;
-
-# /dev/socket/ef60_musicled: music colours of the dynamic RGB illumination, audio HAL -> lights HAL
-type ef60_musicled_socket, file_type;

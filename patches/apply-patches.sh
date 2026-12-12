@@ -1,18 +1,24 @@
 #!/bin/bash
-# Changes to LineageOS 23.2 projects that ef60 needs, as patches:
+# Changes to LineageOS 23.2 projects that the Pantech MSM8974 phones need, as patches:
 #   patches/<project path>/NNNN-*.patch   (e.g. patches/system/core/0001-....patch)
 #
 # Run from anywhere inside the Android source tree (after repo sync, before building):
-#   device/pantech/ef60/patches/apply-patches.sh           report: applied / MISSING per patch
-#   device/pantech/ef60/patches/apply-patches.sh --apply   apply the missing ones in order
-#                                                          (git am; stops at the first conflict)
+#   device/pantech/<device>/patches/apply-patches.sh           report: applied / MISSING per patch
+#   device/pantech/<device>/patches/apply-patches.sh --apply   apply the missing ones in order
+#                                                              (git am; stops at the first conflict)
+# The script of the device runs this one with "--with <its patches directory>": the common patches
+# come first, then the device's. Called by itself it handles the common patches only.
 # A patch counts as applied when it reverses cleanly or a commit with its subject is in the
 # project's recent history (a later patch of the same project may have changed its lines).
 P=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$P/../../../.." && pwd)
 [ -d "$TOP/.repo" ] || [ -f "$TOP/build/envsetup.sh" ] || { echo "not inside an Android tree: $TOP"; exit 1; }
+SETS=("$P")
+if [ "$1" = --with ]; then SETS+=("$(cd "$2" && pwd)"); shift 2; fi
 missing=0
-cd "$P"
+for P in "${SETS[@]}"; do
+cd "$P" || exit 1
+echo "== ${P#"$TOP"/}"
 for p in $(find . -name '*.patch' | sed 's|^\./||' | sort); do
 	proj=$(dirname "$p")
 	d="$TOP/$proj"
@@ -35,6 +41,7 @@ for p in $(find . -name '*.patch' | sed 's|^\./||' | sort); do
 	else
 		echo "MISSING    $p"; missing=$((missing + 1))
 	fi
+done
 done
 echo "RESULT EF60_PATCHES missing=$missing"
 [ $missing -eq 0 ]
