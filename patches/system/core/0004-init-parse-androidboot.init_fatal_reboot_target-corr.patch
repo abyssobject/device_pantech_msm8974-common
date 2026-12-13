@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 14 Dec 2026 04:46:03 +0900
+Subject: [PATCH] init: parse androidboot.init_fatal_reboot_target correctly
+
+The offset of the value was sizeof(std::string) - 1, the size of the object
+(12 on 32-bit), instead of the length of the string. On ef60 the kernel got
+the restart command ".init_fatal_reboot_target=recovery". The bootloader does
+not know it and starts Android again, so a fatal error of init was a boot loop
+instead of a reboot to recovery.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I898f3d950f72d0ec2976c38884b6bd6ff1649a4b
+---
+ init/reboot_utils.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/init/reboot_utils.cpp b/init/reboot_utils.cpp
+index 85a707b..868d04d 100644
+--- a/init/reboot_utils.cpp
++++ b/init/reboot_utils.cpp
+@@ -69,7 +69,7 @@ void SetFatalRebootTarget(const std::optional<std::string>& reboot_target) {
+         // We already default to bootloader if no setting is provided.
+     } else {
+         const std::string kRebootTargetStringPattern = kRebootTargetString + "=";
+-        start_pos += sizeof(kRebootTargetStringPattern) - 1;
++        start_pos += kRebootTargetStringPattern.size();
+ 
+         auto end_pos = cmdline.find(' ', start_pos);
+         // if end_pos isn't found, then we've run off the end, but this is okay as this is the last
