@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 14 Dec 2026 06:17:10 +0900
+Subject: [PATCH] mkfs.f2fs: do the secure discard in steps of 16 MiB
+
+The kernel queues a whole BLKSECDISCARD at once and all other requests of the
+disk wait until it is done. The eMMC of ef60 erases 17 MB/s in this mode: 15 s
+for 256 MB. While the recovery formatted a partition, f2fs_discard of another
+file system on the same disk was blocked for more than 15 seconds and the hung
+task detector of the kernel rebooted the device in the middle of the format.
+
+Send the same area in steps, so that other requests get their turn between two
+steps. What is erased and how stays the same.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ibc68e1cdde965e18c865445a03e2a16ecc117a5e
+---
+ mkfs/f2fs_format_utils.c | 28 +++++++++++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/mkfs/f2fs_format_utils.c b/mkfs/f2fs_format_utils.c
+index 1a9746a..a8b63c5 100644
+--- a/mkfs/f2fs_format_utils.c
++++ b/mkfs/f2fs_format_utils.c
+@@ -40,6 +40,32 @@
+ 
+ #if defined(FALLOC_FL_PUNCH_HOLE) || defined(BLKDISCARD) || \
+ 	defined(BLKSECDISCARD)
++#if defined(WITH_BLKDISCARD) && defined(BLKDISCARD)
++/*
++ * The kernel queues a whole BLKSECDISCARD at once and everything else that
++ * uses the disk waits until it is done. A secure discard is a real erase on
++ * many eMMCs (17 MB/s measured: 15 s for 256 MB), so tasks of a file system on
++ * the same disk were blocked for so long that the hung task detector rebooted
++ * the device in the middle of the format. Do it in steps: the same area is
++ * erased, and other requests get their turn between two steps.
++ */
++#define SECDISCARD_STEP	(16ULL << 20)
++
++static int secure_discard(int fd, uint64_t bytes)
++{
++	unsigned long long range[2];
++
++	for (range[0] = 0; range[0] < bytes; range[0] += range[1]) {
++		range[1] = bytes - range[0];
++		if (range[1] > SECDISCARD_STEP)
++			range[1] = SECDISCARD_STEP;
++		if (ioctl(fd, BLKSECDISCARD, &range) < 0)
++			return -1;
++	}
++	return 0;
++}
++#endif
++
+ static int trim_device(int i)
+ {
+ 	unsigned long long range[2];
+@@ -85,7 +111,7 @@ static int trim_device(int i)
+ 			return f2fs_reset_zones(i);
+ 		}
+ #ifdef BLKSECDISCARD
+-		if (ioctl(fd, BLKSECDISCARD, &range) < 0) {
++		if (secure_discard(fd, bytes) < 0) {
+ 			MSG(0, "Info: This device doesn't support BLKSECDISCARD\n");
+ 		} else {
+ 			MSG(0, "Info: Secure Discarded %lu MB\n",
+-- 
+2.34.1
+

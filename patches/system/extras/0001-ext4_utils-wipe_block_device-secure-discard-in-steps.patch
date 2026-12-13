@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 14 Dec 2026 06:17:10 +0900
+Subject: [PATCH] ext4_utils: wipe_block_device: secure discard in steps of 16
+ MiB
+
+The recovery wipes a volume with this function when mkfs.f2fs fails. One
+BLKSECDISCARD for the whole partition blocks all other users of the disk until
+it is done (17 MB/s on the eMMC of ef60), long enough for the hung task
+detector to reboot the device. Send the same area in steps.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I42ffdfe2cd787917e3acdf9628a030cee228ad53
+---
+ ext4_utils/wipe.cpp | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/ext4_utils/wipe.cpp b/ext4_utils/wipe.cpp
+index 445c973..6891e5f 100644
+--- a/ext4_utils/wipe.cpp
++++ b/ext4_utils/wipe.cpp
+@@ -37,6 +37,21 @@
+ #define BLKSECDISCARD _IO(0x12, 125)
+ #endif
+ 
++// The kernel queues a whole BLKSECDISCARD at once and everything else that uses the disk waits
++// until it is done. A secure discard is a real erase on many eMMCs (17 MB/s measured), so wiping a
++// large partition blocked other tasks until the hung task detector rebooted the device. Do it in
++// steps: the same area is erased, and other requests get their turn between two steps.
++static int secure_discard(int fd, u64 len) {
++    constexpr u64 kStep = 16ULL << 20;
++    u64 range[2];
++    for (range[0] = 0; range[0] < len; range[0] += range[1]) {
++        range[1] = len - range[0] < kStep ? len - range[0] : kStep;
++        int ret = ioctl(fd, BLKSECDISCARD, &range);
++        if (ret < 0) return ret;
++    }
++    return 0;
++}
++
+ int wipe_block_device(int fd, s64 len) {
+     u64 range[2];
+     int ret;
+@@ -46,9 +61,7 @@ int wipe_block_device(int fd, s64 len) {
+         return 0;
+     }
+ 
+-    range[0] = 0;
+-    range[1] = len;
+-    ret = ioctl(fd, BLKSECDISCARD, &range);
++    ret = secure_discard(fd, len);
+     if (ret < 0) {
+         range[0] = 0;
+         range[1] = len;
+-- 
+2.34.1
+
