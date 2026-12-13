@@ -1,4 +1,4 @@
-// USB gadget HAL for ef60: ADB / MTP / PTP on the configfs gadget of the mainline chipidea UDC.
+// USB gadget HAL for ef60: ADB / MTP / PTP / RNDIS / MIDI on the configfs gadget of the mainline chipidea UDC.
 cc_binary {
     name: "android.hardware.usb.gadget-service.ef60",
     relative_install_path: "hw",

@@ -132,7 +132,7 @@ PRODUCT_PACKAGES += \
 # ---- USB (configfs gadget, mainline ci_hdrc.0) ----
 # USB debugging starts off (LineageOS default); Settings > Developer options turns it on.
 PRODUCT_PACKAGES += \
-    android.hardware.usb-service.example \
+    android.hardware.usb-service.ef60 \
     android.hardware.usb.gadget-service.ef60
 
 # ---- Bluetooth (WCNSS BT via btqcomsmd → HCI socket) ----

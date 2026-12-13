@@ -40,7 +40,8 @@ constexpr char kConfig[] = "/config/usb_gadget/g1/configs/b.1/";
 constexpr int kMaxLinks = 4;
 
 // Functions this gadget can provide. Everything else is refused.
-constexpr int64_t kSupported = GadgetFunction::ADB | GadgetFunction::MTP | GadgetFunction::PTP;
+constexpr int64_t kSupported = GadgetFunction::ADB | GadgetFunction::MTP | GadgetFunction::PTP |
+                               GadgetFunction::RNDIS | GadgetFunction::MIDI;
 
 bool exists(const std::string& path) {
     struct stat st;
@@ -51,7 +52,7 @@ std::string functionLink(int index) {
     return std::string(kConfig) + "f" + std::to_string(index);
 }
 
-// adbd's sys.usb.ffs.ready as copied by init (init.msm8974.usb.rc): vendor processes may not read
+// adbd's sys.usb.ffs.ready as copied by init (init.ef60.usb.rc): vendor processes may not read
 // the platform property (ffs_control_prop, neverallow in system/sepolicy property.te). init
 // copies every set, also an unchanged "1", so the copy's serial changes whenever adbd's does.
 constexpr char kAdbReady[] = "vendor.usb.ffs.ready";
@@ -79,6 +80,8 @@ const char* productId(int64_t functions) {
     const bool adb = functions & GadgetFunction::ADB;
     if (functions & GadgetFunction::MTP) return adb ? "0x4ee2" : "0x4ee1";
     if (functions & GadgetFunction::PTP) return adb ? "0x4ee6" : "0x4ee5";
+    if (functions & GadgetFunction::RNDIS) return adb ? "0x4ee4" : "0x4ee3";
+    if (functions & GadgetFunction::MIDI) return adb ? "0x4ee9" : "0x4ee8";
     return "0x4ee7";  // adb
 }
 
@@ -99,6 +102,8 @@ std::string describe(int64_t functions) {
     std::string s;
     if (functions & GadgetFunction::MTP) s += "mtp_";
     if (functions & GadgetFunction::PTP) s += "ptp_";
+    if (functions & GadgetFunction::RNDIS) s += "rndis_";
+    if (functions & GadgetFunction::MIDI) s += "midi_";
     if (functions & GadgetFunction::ADB) s += "adb_";
     if (s.empty()) return "none";
     s.pop_back();
@@ -212,6 +217,8 @@ int64_t UsbGadget::readBoundFunctions() {
         if (t.find("ffs.adb") != std::string::npos) functions |= GadgetFunction::ADB;
         if (t.find("ffs.mtp") != std::string::npos) functions |= GadgetFunction::MTP;
         if (t.find("ffs.ptp") != std::string::npos) functions |= GadgetFunction::PTP;
+        if (t.find("rndis.gs4") != std::string::npos) functions |= GadgetFunction::RNDIS;
+        if (t.find("midi.gs5") != std::string::npos) functions |= GadgetFunction::MIDI;
     }
     return functions;
 }
@@ -266,6 +273,8 @@ bool UsbGadget::bind(int64_t functions, int64_t timeoutMs) {
     };
     if ((functions & GadgetFunction::MTP) && !link("ffs.mtp")) return false;
     if ((functions & GadgetFunction::PTP) && !link("ffs.ptp")) return false;
+    if ((functions & GadgetFunction::RNDIS) && !link("rndis.gs4")) return false;
+    if ((functions & GadgetFunction::MIDI) && !link("midi.gs5")) return false;
     if ((functions & GadgetFunction::ADB) && !link("ffs.adb")) return false;
 
     // After an unbind adbd closes its FunctionFS files and opens them again; until it has
@@ -295,7 +304,7 @@ ScopedAStatus UsbGadget::setCurrentUsbFunctions(int64_t functions,
               << describe(readBoundFunctions());
 
     if (functions & ~kSupported) {
-        // Not provided by this gadget (rndis, midi, accessory, ncm, uvc...): leave the current
+        // Not provided by this gadget (accessory, ncm, uvc...): leave the current
         // configuration - and with it a working adb connection - untouched.
         LOG(WARNING) << "unsupported functions requested, configuration unchanged";
         status = Status::CONFIGURATION_NOT_SUPPORTED;
