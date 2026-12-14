@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ef60-port <ef60-port@localhost>
 Date: Fri, 11 Dec 2026 22:34:11 +0900
-Subject: [PATCH 3/4] recovery: format a volume with the filesystem it has,
- offer the other one
+Subject: [PATCH] recovery: format a volume with the filesystem it has, offer
+ the other one
 
 A mount point can have one fstab entry per filesystem type (ef60: ext4
 and f2fs for /data and for /cache). format_volume() took the first entry,
@@ -40,7 +40,7 @@ Change-Id: I45f252fcb5d21f5f2fad61ccc2750cd52cb7a1a2
  3 files changed, 92 insertions(+), 7 deletions(-)
 
 diff --git a/recovery.cpp b/recovery.cpp
-index b1ad44c..21f4d04 100644
+index fa909c5..69c5080 100644
 --- a/recovery.cpp
 +++ b/recovery.cpp
 @@ -26,6 +26,7 @@
@@ -51,8 +51,8 @@ index b1ad44c..21f4d04 100644
  #include <functional>
  #include <iterator>
  #include <memory>
-@@ -215,15 +216,38 @@ bool ask_to_continue_spl_downgrade(Device* device) {
-   }
+@@ -258,15 +259,38 @@ bool ask_to_continue_spl_downgrade(Device* device) {
+     "Install anyway?");
  }
  
 -static bool ask_to_wipe_data(Device* device) {
@@ -92,7 +92,7 @@ index b1ad44c..21f4d04 100644
  }
  
  bool ask_to_cancel_ota(Device* device) {
-@@ -345,9 +369,10 @@ static InstallResult prompt_and_wipe_data(Device* device) {
+@@ -388,9 +412,10 @@ static InstallResult prompt_and_wipe_data(Device* device) {
        return INSTALL_SUCCESS;  // Just reboot, no wipe; not a failure, user asked for it
      }
  
@@ -105,7 +105,7 @@ index b1ad44c..21f4d04 100644
          return INSTALL_SUCCESS;
        } else {
          return INSTALL_ERROR;
-@@ -592,8 +617,9 @@ change_menu:
+@@ -635,8 +660,9 @@ change_menu:
        case Device::WIPE_DATA:
          save_current_log = true;
          if (ui->IsTextVisible()) {
