@@ -1,0 +1,6 @@
+# A recovery makes folders of its own next to the user directories of /data/media (TWRP:
+# /data/media/TWRP). They inherit the label of /data/media, the policy wants media_rw_data_file,
+# and init may not change it. "restorecon -R /data" at boot then ends with an error, and after an
+# error libselinux does not store its digests: the whole of /data was walked again on every boot
+# (3.5 s) instead of once per policy change.
+allow init media_userdir_file:dir relabelfrom;
