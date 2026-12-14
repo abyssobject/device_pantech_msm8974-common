@@ -15,6 +15,10 @@ on early-boot
     mkdir /config/usb_gadget/g1/functions/ffs.mtp
     mkdir /config/usb_gadget/g1/functions/ffs.ptp
     mkdir /config/usb_gadget/g1/functions/rndis.gs4
+    # The default name usb%d is the one of USB network adapters on the host port: since Android 15
+    # the Ethernet service takes every usb%d interface as its client and clears the address that
+    # tethering has just set. rndis%d belongs to tethering only (config_tether_usb_regexs).
+    write /config/usb_gadget/g1/functions/rndis.gs4/ifname rndis%d
     # wireless controller / RF / remote NDIS: the class that the driver of Windows is for
     write /config/usb_gadget/g1/functions/rndis.gs4/class e0
     write /config/usb_gadget/g1/functions/rndis.gs4/subclass 01
