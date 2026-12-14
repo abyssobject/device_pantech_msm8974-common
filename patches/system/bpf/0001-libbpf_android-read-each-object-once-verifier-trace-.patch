@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 14 Dec 2026 11:26:21 +0900
+Subject: [PATCH] libbpf_android: read each object once, verifier trace only on
+ failure
+
+The same two changes as in NetBpfLoad: the object is read into memory once
+instead of with a seek and a read system call for every name, and the trace
+of the verifier is only asked for after a load has failed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I954507c1cfbdb23f4551310eca53faefaf192ca3
+---
+ loader/Loader.cpp | 51 ++++++++++++++++++++++++++++-------------------
+ 1 file changed, 30 insertions(+), 21 deletions(-)
+
+diff --git a/loader/Loader.cpp b/loader/Loader.cpp
+index cde6447..2a9ae0f 100644
+--- a/loader/Loader.cpp
++++ b/loader/Loader.cpp
+@@ -41,6 +41,7 @@
+ #include <fstream>
+ #include <iostream>
+ #include <optional>
++#include <sstream>
+ #include <string>
+ #include <unordered_map>
+ #include <vector>
+@@ -57,8 +58,7 @@
+ using android::base::EndsWith;
+ using android::base::StartsWith;
+ using android::base::unique_fd;
+-using std::ifstream;
+-using std::ios;
++using std::istringstream;
+ using std::optional;
+ using std::strerror;
+ using std::string;
+@@ -89,7 +89,7 @@ typedef struct {
+     unique_fd prog_fd; // fd after loading
+ } codeSection;
+ 
+-static int readElfHeader(ifstream& elfFile, Elf64_Ehdr* eh) {
++static int readElfHeader(istringstream& elfFile, Elf64_Ehdr* eh) {
+     elfFile.seekg(0);
+     if (elfFile.fail()) return -1;
+ 
+@@ -99,7 +99,7 @@ static int readElfHeader(ifstream& elfFile, Elf64_Ehdr* eh) {
+ }
+ 
+ // Reads all section header tables into an Shdr array
+-static int readSectionHeadersAll(ifstream& elfFile, vector<Elf64_Shdr>& shTable) {
++static int readSectionHeadersAll(istringstream& elfFile, vector<Elf64_Shdr>& shTable) {
+     Elf64_Ehdr eh;
+ 
+     if (readElfHeader(elfFile, &eh)) return -1;
+@@ -116,7 +116,7 @@ static int readSectionHeadersAll(ifstream& elfFile, vector<Elf64_Shdr>& shTable)
+ }
+ 
+ // Read a section by its index - for ex to get sec hdr strtab blob
+-static int readSectionByIdx(ifstream& elfFile, int id, vector<char>& sec) {
++static int readSectionByIdx(istringstream& elfFile, int id, vector<char>& sec) {
+     vector<Elf64_Shdr> shTable;
+     if (readSectionHeadersAll(elfFile, shTable)) return -1;
+ 
+@@ -130,7 +130,7 @@ static int readSectionByIdx(ifstream& elfFile, int id, vector<char>& sec) {
+ }
+ 
+ // Read whole section header string table
+-static int readSectionHeaderStrtab(ifstream& elfFile, vector<char>& strtab) {
++static int readSectionHeaderStrtab(istringstream& elfFile, vector<char>& strtab) {
+     Elf64_Ehdr eh;
+     if (readElfHeader(elfFile, &eh)) return -1;
+     if (readSectionByIdx(elfFile, eh.e_shstrndx, strtab)) return -1;
+@@ -138,7 +138,7 @@ static int readSectionHeaderStrtab(ifstream& elfFile, vector<char>& strtab) {
+ }
+ 
+ // Get name from offset in strtab
+-static int getSymName(ifstream& elfFile, int nameOff, string& name) {
++static int getSymName(istringstream& elfFile, int nameOff, string& name) {
+     vector<char> secStrTab;
+     if (readSectionHeaderStrtab(elfFile, secStrTab)) return -1;
+ 
+@@ -150,7 +150,7 @@ static int getSymName(ifstream& elfFile, int nameOff, string& name) {
+ 
+ // Reads a full section by name - example to get the GPL license
+ template <typename T>
+-static int readSectionByName(const char* name, ifstream& elfFile, vector<T>& data) {
++static int readSectionByName(const char* name, istringstream& elfFile, vector<T>& data) {
+     vector<Elf64_Shdr> shTable;
+     if (readSectionHeadersAll(elfFile, shTable)) return -1;
+ 
+@@ -175,7 +175,7 @@ static int readSectionByName(const char* name, ifstream& elfFile, vector<T>& dat
+     return -2;
+ }
+ 
+-static int readSectionByType(ifstream& elfFile, int type, vector<char>& data) {
++static int readSectionByType(istringstream& elfFile, int type, vector<char>& data) {
+     vector<Elf64_Shdr> shTable;
+     if (readSectionHeadersAll(elfFile, shTable)) return -1;
+ 
+@@ -197,7 +197,7 @@ static bool symCompare(Elf64_Sym a, Elf64_Sym b) {
+     return (a.st_value < b.st_value);
+ }
+ 
+-static int readSymTab(ifstream& elfFile, int sort, vector<Elf64_Sym>& data) {
++static int readSymTab(istringstream& elfFile, int sort, vector<Elf64_Sym>& data) {
+     vector<char> secData;
+     int ret = readSectionByType(elfFile, SHT_SYMTAB, secData);
+     if (ret) return ret;
+@@ -210,11 +210,11 @@ static int readSymTab(ifstream& elfFile, int sort, vector<Elf64_Sym>& data) {
+     return 0;
+ }
+ 
+-static int readProgDefs(ifstream& elfFile, vector<struct bpf_prog_def>& pd) {
++static int readProgDefs(istringstream& elfFile, vector<struct bpf_prog_def>& pd) {
+     return readSectionByName("progs", elfFile, pd);
+ }
+ 
+-static int getSectionSymNames(ifstream& elfFile, const string& sectionName, vector<string>& names,
++static int getSectionSymNames(istringstream& elfFile, const string& sectionName, vector<string>& names,
+                               optional<unsigned> symbolType = std::nullopt) {
+     int ret;
+     string name;
+@@ -260,7 +260,7 @@ static int getSectionSymNames(ifstream& elfFile, const string& sectionName, vect
+ }
+ 
+ // Read a section by its index - for ex to get sec hdr strtab blob
+-static int readCodeSections(ifstream& elfFile, vector<codeSection>& cs) {
++static int readCodeSections(istringstream& elfFile, vector<codeSection>& cs) {
+     vector<Elf64_Shdr> shTable;
+     int entries, ret = 0;
+ 
+@@ -327,7 +327,7 @@ static int readCodeSections(ifstream& elfFile, vector<codeSection>& cs) {
+     return 0;
+ }
+ 
+-static int getSymNameByIdx(ifstream& elfFile, int index, string& name) {
++static int getSymNameByIdx(istringstream& elfFile, int index, string& name) {
+     vector<Elf64_Sym> symtab;
+     int ret = 0;
+ 
+@@ -339,7 +339,7 @@ static int getSymNameByIdx(ifstream& elfFile, int index, string& name) {
+     return getSymName(elfFile, symtab[index].st_name, name);
+ }
+ 
+-static int createMaps(const char* elfPath, ifstream& elfFile, vector<unique_fd>& mapFds) {
++static int createMaps(const char* elfPath, istringstream& elfFile, vector<unique_fd>& mapFds) {
+     int ret;
+     vector<struct bpf_map_def> md;
+     vector<string> mapNames;
+@@ -463,7 +463,7 @@ static void applyRelo(void* insnsPtr, Elf64_Addr offset, int fd) {
+     insn->src_reg = BPF_PSEUDO_MAP_FD;
+ }
+ 
+-static void applyMapRelo(ifstream& elfFile, vector<unique_fd> &mapFds, vector<codeSection>& cs) {
++static void applyMapRelo(istringstream& elfFile, vector<unique_fd> &mapFds, vector<codeSection>& cs) {
+     vector<string> mapNames;
+ 
+     int ret = getSectionSymNames(elfFile, "maps", mapNames);
+@@ -542,13 +542,19 @@ static int loadCodeSections(const char* elfPath, vector<codeSection>& cs, const
+               .license = ptr_to_u64(license.c_str()),
+               .insns = ptr_to_u64(cs[i].data.data()),
+               .insn_cnt = static_cast<__u32>(cs[i].data.size() / sizeof(struct bpf_insn)),
+-              .log_level = 1,
+-              .log_buf = ptr_to_u64(log_buf.data()),
+-              .log_size = static_cast<__u32>(log_buf.size()),
+             };
+             strlcpy(req.prog_name, cs[i].name.c_str(), sizeof(req.prog_name));
+             fd.reset(bpf(BPF_PROG_LOAD, req));
+ 
++            if (!fd.ok()) {
++                // Again, now with the trace of the verifier. Formatting it takes most of the time of
++                // a load and nothing reads it when the program is good.
++                req.log_level = 1;
++                req.log_buf = ptr_to_u64(log_buf.data());
++                req.log_size = static_cast<__u32>(log_buf.size());
++                fd.reset(bpf(BPF_PROG_LOAD, req));
++            }
++
+             if (!fd.ok()) {
+                 ALOGW("BPF_PROG_LOAD call for %s (%s) returned fd: %d (%s)", elfPath,
+                       cs[i].name.c_str(), fd.get(), std::strerror(errno));
+@@ -604,8 +610,11 @@ int loadProg(const char* elfPath, bool* isCritical) {
+     if (!isCritical) return -1;
+     *isCritical = false;
+ 
+-    ifstream elfFile(elfPath, ios::in | ios::binary);
+-    if (!elfFile.is_open()) return -1;
++    // The whole object, read once: the functions above go back to the section headers and the string
++    // table for every single name, on a file stream each time with a seek and a read system call.
++    string elfContent;
++    if (!android::base::ReadFileToString(elfPath, &elfContent)) return -1;
++    istringstream elfFile(std::move(elfContent));
+ 
+     ret = readSectionByName("critical", elfFile, critical);
+     *isCritical = !ret;
+-- 
+2.34.1
+
