@@ -1,0 +1,5 @@
+# fsck.f2fs run by init (fs_mgr, "check" in fstab.ef60) on /cache (p17) and /data (p28):
+# f2fs_get_zoned_model() stats <partition>/partition and reads <disk>/queue/zoned
+# (labels: genfs_contexts). The platform's fsck only has sysfs_dm (device-mapper disks).
+allow fsck sysfs_devices_block:dir search;
+allow fsck sysfs_devices_block:file r_file_perms;
