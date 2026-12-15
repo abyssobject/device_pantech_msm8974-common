@@ -64,13 +64,27 @@ bool Vibrator::openDevice() {
     return mFd >= 0;
 }
 
+// Starts (value 1) or stops (value 0) an uploaded effect. The input core hands EV_FF events
+// written to the device to every reader of it as well (input_get_disposition: INPUT_PASS_TO_ALL),
+// and queues them until a SYN_REPORT flushes the packet. Without one the queue only went out when
+// it was full (input_event_dispose: num_vals >= max_vals - 2), carrying the timestamp of the first
+// event in it, which nothing resets there: InputReader (EventHub) then read play requests minutes
+// old - "Slow read detected for device 'pm8xxx_vib_ffmemless'", 108 times in 3 minutes (12-15).
+// End each request with SYN_REPORT, as an evdev packet should.
+bool Vibrator::sendPlayback(int value) {
+    struct input_event ev[2] = {};
+    ev[0].type = EV_FF;
+    ev[0].code = mEffectId;
+    ev[0].value = value;
+    ev[1].type = EV_SYN;
+    ev[1].code = SYN_REPORT;
+    ev[1].value = 0;
+    return write(mFd, ev, sizeof(ev)) == sizeof(ev);
+}
+
 void Vibrator::stop() {
     if (mFd < 0 || mEffectId < 0) return;
-    struct input_event ev = {};
-    ev.type = EV_FF;
-    ev.code = mEffectId;
-    ev.value = 0;
-    if (write(mFd, &ev, sizeof(ev)) != sizeof(ev)) PLOG(ERROR) << "stop";
+    if (!sendPlayback(0)) PLOG(ERROR) << "stop";
 }
 
 bool Vibrator::play(int32_t ms, float amplitude) {
@@ -93,11 +107,7 @@ bool Vibrator::play(int32_t ms, float amplitude) {
         return false;
     }
     mEffectId = ff.id;
-    struct input_event ev = {};
-    ev.type = EV_FF;
-    ev.code = mEffectId;
-    ev.value = 1;
-    if (write(mFd, &ev, sizeof(ev)) != sizeof(ev)) {
+    if (!sendPlayback(1)) {
         PLOG(ERROR) << "play";
         return false;
     }

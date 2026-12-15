@@ -57,6 +57,7 @@ class Vibrator : public BnVibrator {
     bool openDevice();
     bool play(int32_t ms, float amplitude);
     void stop();
+    bool sendPlayback(int value);
 
     std::mutex mLock;
     int mFd = -1;
