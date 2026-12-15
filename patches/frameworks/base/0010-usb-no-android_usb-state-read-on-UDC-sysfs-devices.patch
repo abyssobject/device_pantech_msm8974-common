@@ -1,0 +1,53 @@
+From 8a108c778e4d6b07a9b5eec16d9b917d51de6ae5 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Wed, 16 Dec 2026 05:43:29 +0900
+Subject: [PATCH 9/9] usb: no android_usb state read on UDC sysfs devices
+
+Without the legacy android_usb class the connection state comes from the
+UDC gadget monitor, but both UsbHandler constructors still read
+/sys/class/android_usb/android0/state, which does not exist there, and
+logged "Error initializing UsbHandler" with a FileNotFoundException on
+every boot. Read it only when the device has the android_usb class.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../com/android/server/usb/UsbDeviceManager.java | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+index cf6783aa4..92c7687d5 100644
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -2054,8 +2054,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                 mUsbSpeed = UsbSpeed.UNKNOWN;
+                 mCurrentGadgetHalVersion = UsbManager.GADGET_HAL_NOT_SUPPORTED;
+ 
+-                String state = FileUtils.readTextFile(new File(STATE_PATH), 0, null).trim();
+-                updateState(state);
++                // Without the android_usb class the state comes from the UDC gadget monitor
++                // started by UsbDeviceManager; STATE_PATH does not exist there.
++                if (!isUdcSysfsStateOnly()) {
++                    String state = FileUtils.readTextFile(new File(STATE_PATH), 0, null).trim();
++                    updateState(state);
++                }
+             } catch (Exception e) {
+                 Slog.e(TAG, "Error initializing UsbHandler", e);
+             }
+@@ -2449,8 +2453,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     mCurrentGadgetHalVersion = UsbManager.GADGET_HAL_V1_0;
+                     updateUsbGadgetHalVersion();
+                 }
+-                String state = FileUtils.readTextFile(new File(STATE_PATH), 0, null).trim();
+-                updateState(state);
++                // Without the android_usb class the state comes from the UDC gadget monitor
++                // started by UsbDeviceManager; STATE_PATH does not exist there.
++                if (!isUdcSysfsStateOnly()) {
++                    String state = FileUtils.readTextFile(new File(STATE_PATH), 0, null).trim();
++                    updateState(state);
++                }
+             } catch (NoSuchElementException e) {
+                 Slog.e(TAG, "Usb gadget hal not found", e);
+             } catch (Exception e) {
+-- 
+2.34.1
+
