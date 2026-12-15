@@ -103,6 +103,12 @@ PRODUCT_PACKAGES += ef60-btaddr ef60-timekeepd
 # persist.vendor.ef60.modem is set to 0, see init.msm8974.rc.
 PRODUCT_PACKAGES += android.hardware.radio-service.ef60
 
+# TelephonyRegistry (frameworks/base) sends org.codeaurora.intent.action.RADIO_POWER_STATE on every
+# radio power change. LineageOS declares it a protected broadcast in QtiTelephonyCompat; without
+# that package the system sent it unprotected ("Sending non-protected broadcast" at every boot), so
+# any app could have sent the same intent.
+PRODUCT_PACKAGES += QtiTelephonyCompat
+
 # Without the telephony features the framework creates no Phone at all: no "phone" service,
 # nothing asks the HAL for the baseband version or the SIM state (Settings: baseband "unknown").
 # GSM/WCDMA/LTE through the QMI HAL; no IMS and no CDMA interface is implemented, so those
