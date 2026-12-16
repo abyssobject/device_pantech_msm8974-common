@@ -1,5 +1,10 @@
-<manifest version="2.0" type="device" target-level="6">
-    <!-- AIDL HALs register themselves through their vintf fragments;
+<manifest version="2.0" type="device" target-level="7">
+    <!-- FCM level 7: Android 17 keeps only android.hardware.radio in its level 6 matrix
+         (hardware/interfaces compatibility_matrix.6.android17.xml), so the HIDL HALs below
+         (audio 7.1, audio.effect 7.0, nfc 1.2) are not in any level 6 matrix any more. Level 7 is
+         the lowest Android 17 matrix that still lists all of them (and graphics mapper/allocator 4.0).
+         AIDL HALs register themselves through their vintf fragments;
+         only the HIDL HALs are listed here. --> register themselves through their vintf fragments;
          only the HIDL HALs are listed here. -->
     <hal format="hidl">
         <name>android.hardware.nfc</name>
