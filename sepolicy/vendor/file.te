@@ -15,9 +15,9 @@ type ef60_sysfs_emmc, fs_type, sysfs_type;
 type ef60_sysfs_emmc_stat, fs_type, sysfs_type;
 
 # /proc/sys/kernel/firmware_config: init.msm8974.rc forces the sysfs firmware fallback (without it
-# no firmware loads on Linux 7, see the rc file). The platform's proc_firmware_config is private
-# below board API 202604, so the files get a device type.
-type ef60_proc_firmware_config, fs_type, proc_type;
+# no firmware loads on Linux 7, see the rc file). Android 17 labels it itself: proc_firmware_config
+# is public and the board API 202604 genfs labels (plat_sepolicy_genfs_202604.cil) name the path,
+# so the device has no type and no genfscon of its own (a second genfscon makes secilc fail).
 
 # /proc/sys/vm/swappiness, set by init.msm8974.rc for zRAM (nothing in the platform reads the file)
 type ef60_proc_swappiness, fs_type, proc_type;
