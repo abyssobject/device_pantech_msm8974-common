@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 17 Dec 2026 10:55:31 +0900
+Subject: [PATCH] keymint: let the ef60 KeyMint service use the nonsecure HAL
+ and TA libraries
+
+Android 17 limits libkmr_hal_nonsecure and libkmr_ta_nonsecure to the
+emulator targets. The ef60 (MSM8974) has no TEE: its KeyMint service
+(device/pantech/msm8974-common/keymint) is the nonsecure Rust service of
+this directory with the TA in-process, as before, except that it does
+not register IRemotelyProvisionedComponent (no RKP server; keystore2
+waited for rkpd on every attested key generation). There is no secure
+library to use instead, so name it in the visibility of both libraries.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ security/keymint/aidl/default/Android.bp | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/security/keymint/aidl/default/Android.bp b/security/keymint/aidl/default/Android.bp
+index 30b4987..71d360f 100644
+--- a/security/keymint/aidl/default/Android.bp
++++ b/security/keymint/aidl/default/Android.bp
+@@ -179,6 +179,9 @@ rust_library {
+         "//visibility:override",
+         // The following emulator targets can legitimately use nonsecure code.
+         "//device/google/cuttlefish/guest/hals/keymint/rust",
++        // Devices without a TEE whose KeyMint TA runs in-process (as the nonsecure service here),
++        // with the same code but a device-specific set of registered HALs.
++        "//device/pantech/msm8974-common/keymint",
+         "//system/software_defined_vehicle/platform/third_party/sdv_keymint_nonsecure",
+         // TODO(b/477580755): remove the following use of nonsecure HAL code once the
+         // `keymint_rot_nonsecure` flag has been removed.
+@@ -215,6 +218,9 @@ rust_library {
+         "//visibility:override",
+         // The following emulator targets can legitimately use nonsecure code.
+         "//device/google/cuttlefish/host/commands/secure_env/rust",
++        // Devices without a TEE whose KeyMint TA runs in-process (as the nonsecure service here),
++        // with the same code but a device-specific set of registered HALs.
++        "//device/pantech/msm8974-common/keymint",
+         "//system/software_defined_vehicle/platform/third_party/sdv_keymint_nonsecure",
+     ],
+ }
+-- 
+2.34.1
+
