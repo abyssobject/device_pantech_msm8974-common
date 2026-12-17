@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 08:24:28 +0900
+Subject: [PATCH] NetBpfLoad: load the funcs objects on 64-bit kernels only
+
+dscpPolicy@funcs.o and netd@funcs.o call non-inlined BPF functions and
+bpf_for_each_map_elem() callbacks. They need a JIT that does BPF-to-BPF
+calls; the 32-bit JITs (arm, x86) have none, the program runs in the
+interpreter and the verifier refuses it: "callbacks are not allowed in
+non-JITed programs". NetBpfLoad then failed with CRITICAL FAILURE LOADING
+BPF PROGRAMS and the phone never got past post-fs-data. The version check
+alone (6.6.118+) is true for this 7.3 arm32 kernel; take the inline
+objects on 32-bit kernels.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bpf/loader/NetBpfLoad.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 13d31ab..a4f5569 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1359,7 +1359,10 @@ static bool loadObject(const char* const progPath, const bool useLibbpf = true)
+ static bool loadAllObjects() {
+     // Enable on kernels that have the BPF CFI backports, see: b/488034908
+     // b/494690861: funcs may trigger Real-time Kernel Protection (RKP)
+-    bool funcs = isAtLeast26Q2 && isAtLeastKernelVersion(6, 6, 118);
++    // The funcs objects call non-inlined BPF functions and bpf_for_each_map_elem() callbacks, which
++    // need a JIT with BPF-to-BPF calls; the 32-bit JITs (arm, x86) have none, the interpreter then
++    // refuses callbacks ("callbacks are not allowed in non-JITed programs") and nothing boots.
++    bool funcs = isAtLeast26Q2 && isAtLeastKernelVersion(6, 6, 118) && !isKernel32Bit();
+ 
+     if (!loadObject(BPFROOT "offload.o", /*libbpf*/false)) return false;
+     if (!loadObject(BPFROOT "test.o")) return false;
+-- 
+2.34.1
+
