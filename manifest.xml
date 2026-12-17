@@ -4,8 +4,8 @@
          (audio 7.1, audio.effect 7.0, nfc 1.2) are not in any level 6 matrix any more. Level 7 is
          the lowest Android 17 matrix that still lists all of them (and graphics mapper/allocator 4.0).
          AIDL HALs register themselves through their vintf fragments;
-         only the HIDL HALs are listed here. --> register themselves through their vintf fragments;
-         only the HIDL HALs are listed here. -->
+         only the HIDL HALs are listed here. The kernel FCM level is not set here: from level 7 (T)
+         on, libvintf takes it from the target level and refuses a manifest that sets it. -->
     <hal format="hidl">
         <name>android.hardware.nfc</name>
         <transport>hwbinder</transport>
@@ -26,5 +26,4 @@
         <transport>hwbinder</transport>
         <fqname>@7.0::IEffectsFactory/default</fqname>
     </hal>
-    <kernel target-level="6"/>
 </manifest>
