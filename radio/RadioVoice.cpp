@@ -137,7 +137,9 @@ int toAidlState(uint8_t qmi) {
         case kIncoming:
         case kSetup: return aidl::Call::STATE_INCOMING;
         case kWaiting: return aidl::Call::STATE_WAITING;
-        default: return -1;  // disconnecting / ended: not reported
+        case kDisconnecting:
+        case kEnd: return -1;  // the call is going away: not reported to telephony
+        default: return -1;    // a state this RIL does not know
     }
 }
 
