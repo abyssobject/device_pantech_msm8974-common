@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 07:29:09 +0900
+Subject: [PATCH] vold: FsCrypt: a device without /metadata has no wrapped
+ metadata key
+
+For v1 encryption policies init_data_file_encryption_options() now asks
+is_metadata_wrapped_key_supported(), which took the /metadata fstab entry
+without looking whether there is one. A device with file-based encryption
+and no metadata encryption (v1 policies, launched before Android 10) has no
+/metadata entry: vold dereferenced a null entry in
+fscrypt_initialize_systemwide_keys(), "cryptfs enablefilecrypto" failed and
+init rebooted to recovery on every boot. Without a /metadata entry there is
+no wrapped key, so the keys are raw, as Android 16 had it for a /data entry
+without wrappedkey_v0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ FsCrypt.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/FsCrypt.cpp b/FsCrypt.cpp
+index eb9a511..265c617 100644
+--- a/FsCrypt.cpp
++++ b/FsCrypt.cpp
+@@ -389,7 +389,10 @@ static bool get_volume_file_encryption_options(EncryptionOptions* options) {
+ }
+ 
+ bool is_metadata_wrapped_key_supported() {
+-    return GetEntryForMountPoint(&fstab_default, METADATA_MNT_POINT)->fs_mgr_flags.wrapped_key;
++    // A device without metadata encryption (file-based encryption with v1 policies, as devices
++    // launched before Android 10 have) has no /metadata entry, and so no wrapped metadata key.
++    auto entry = GetEntryForMountPoint(&fstab_default, METADATA_MNT_POINT);
++    return entry != nullptr && entry->fs_mgr_flags.wrapped_key;
+ }
+ 
+ // Prepare a directory without assigning it an encryption policy.  The directory
+-- 
+2.34.1
+
