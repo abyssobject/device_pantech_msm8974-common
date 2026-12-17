@@ -1,3 +1,7 @@
 Unmodified copy of hardware/interfaces/radio/aidl/minradio/libminradio (Apache-2.0, AOSP),
 taken from the LineageOS 23.2 tree. Copied because the AOSP module is built with the address
 and undefined-behaviour sanitizers; device/pantech/msm8974-common/radio/Android.bp builds it without.
+
+network/structs.cpp follows the Android 17 AOSP file (CellIdentity::cdma cases); the other
+differences to AOSP are ef60 changes: no PIN/PUK/password values in the log (sim/RadioSim.cpp)
+and no cell info without a serving cell (network/RadioNetwork.cpp).
