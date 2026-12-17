@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 05:40:54 +0900
+Subject: [PATCH] renderengine: DolbyVisionShader: check the 64-bit layout on
+ 64-bit only
+
+sizeof(DvUniform) == 0x30 is the libc++ LP64 layout that the 64-bit
+liboplusdolbyeffect_5.0.so expects (std::string and std::vector of 24 bytes
+each). On 32-bit ARM they are 12 bytes each, the assertion failed and
+librenderengine did not build. The effect library exists for 64-bit devices
+only and is loaded with dlopen(); on a 32-bit device it is not found and the
+shader is not used, so keep the check for LP64.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libs/renderengine/skia/filters/DolbyVisionShader.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/libs/renderengine/skia/filters/DolbyVisionShader.cpp b/libs/renderengine/skia/filters/DolbyVisionShader.cpp
+index d65136e..a3524a7 100644
+--- a/libs/renderengine/skia/filters/DolbyVisionShader.cpp
++++ b/libs/renderengine/skia/filters/DolbyVisionShader.cpp
+@@ -57,7 +57,12 @@ struct DvUniform {
+     std::string name;
+     std::vector<uint8_t> data;
+ };
++// The layout of the 64-bit effect library (libc++ LP64: string and vector are 24 bytes each).
++// The library exists for 64-bit devices only; on 32-bit ARM dlopen() finds none and the shader
++// stays off, so there is no 32-bit layout to match.
++#ifdef __LP64__
+ static_assert(sizeof(DvUniform) == 0x30);
++#endif
+ 
+ // Virtual interface of the effect object returned by liboplusdolbyeffect_5.0's instantiate().
+ // The order and signatures must match the library's vtable exactly.
+-- 
+2.34.1
+
