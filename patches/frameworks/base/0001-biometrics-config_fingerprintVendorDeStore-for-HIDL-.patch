@@ -19,10 +19,10 @@ Change-Id: Ia5d5a7f5c0b76d76eade98cc047408f4d7792f14
  3 files changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
-index fbe4c3280..8700c492f 100644
+index ae331338a..02fdb00c3 100644
 --- a/core/res/res/values/config.xml
 +++ b/core/res/res/values/config.xml
-@@ -4287,6 +4287,12 @@
+@@ -4414,6 +4414,12 @@
      <!-- Specify if the fingerprint hardware support gestures-->
      <bool name="config_fingerprintSupportsGestures">false</bool>
  
@@ -36,10 +36,10 @@ index fbe4c3280..8700c492f 100644
           a successful auth in biometric prompt(for side fingerprint) -->
      <integer name="config_sidefpsBpPowerPressWindow">300</integer>
 diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
-index c3ef35717..abb2ff71b 100644
+index dd99d4de1..c3241e9f5 100644
 --- a/core/res/res/values/symbols.xml
 +++ b/core/res/res/values/symbols.xml
-@@ -2877,6 +2877,7 @@
+@@ -2922,6 +2922,7 @@
    <!-- Fingerprint config -->
    <java-symbol type="integer" name="config_fingerprintMaxTemplatesPerUser"/>
    <java-symbol type="bool" name="config_fingerprintSupportsGestures"/>
@@ -61,3 +61,6 @@ index 87bd80754..5707bf410 100644
              baseDir = Environment.getUserSystemDirectory(getTargetUserId());
          } else {
              baseDir = Environment.getDataVendorDeDirectory(getTargetUserId());
+-- 
+2.34.1
+

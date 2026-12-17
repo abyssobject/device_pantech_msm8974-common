@@ -14,7 +14,7 @@ Change-Id: I10bb373cdca0c5eb65333981694c316cf80a127b
  1 file changed, 6 insertions(+)
 
 diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
-index baea1a1..883eb28 100644
+index da49f31..0c3881e 100644
 --- a/src/egl/drivers/dri2/platform_android.c
 +++ b/src/egl/drivers/dri2/platform_android.c
 @@ -1133,6 +1133,12 @@ droid_open_device(_EGLDisplay *disp, bool swrast)
@@ -30,3 +30,6 @@ index baea1a1..883eb28 100644
  
        /* If a vendor is explicitly provided, we use only that.
         * Otherwise we fall-back the first device that is supported.
+-- 
+2.34.1
+

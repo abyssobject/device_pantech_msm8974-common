@@ -17,10 +17,10 @@ Change-Id: I50d164f15a25b0dd8d583d976826e01cb15b533e
  1 file changed, 6 insertions(+), 3 deletions(-)
 
 diff --git a/services/core/jni/com_android_server_UsbDeviceManager.cpp b/services/core/jni/com_android_server_UsbDeviceManager.cpp
-index 619fe6adc..a554ca889 100644
+index 4ef89d792..27e61117c 100644
 --- a/services/core/jni/com_android_server_UsbDeviceManager.cpp
 +++ b/services/core/jni/com_android_server_UsbDeviceManager.cpp
-@@ -288,10 +288,13 @@ class NativeGadgetMonitorThread {
+@@ -67,10 +67,13 @@ class NativeGadgetMonitorThread {
          JNIEnv *env = AndroidRuntime::getJNIEnv();
          std::string gadgetState;
  

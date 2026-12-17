@@ -14,11 +14,11 @@ Change-Id: Iac0920d50c3a001c33f21d96ba9ad45542a9794c
  1 file changed, 5 insertions(+)
 
 diff --git a/vold_prepare_subdirs.cpp b/vold_prepare_subdirs.cpp
-index ca8e3f6..4255dc8 100644
+index bd7ec4f..6c763f9 100644
 --- a/vold_prepare_subdirs.cpp
 +++ b/vold_prepare_subdirs.cpp
-@@ -255,6 +255,11 @@ static bool prepare_subdirs(const std::string& volume_uuid, int user_id, int fla
-             if (!prepare_dir(sehandle, 0700, AID_SYSTEM, AID_SYSTEM, facedata_path)) {
+@@ -283,6 +283,11 @@ static bool prepare_subdirs(const std::string& volume_uuid, int user_id, int fla
+             if (!prepare_dir(sehandle, 0700, AID_WIFI, AID_WIFI, wpa_path)) {
                  return false;
              }
 +            // Fingerprint templates that need the user's credential to be read
@@ -29,3 +29,6 @@ index ca8e3f6..4255dc8 100644
          }
      }
      return true;
+-- 
+2.34.1
+

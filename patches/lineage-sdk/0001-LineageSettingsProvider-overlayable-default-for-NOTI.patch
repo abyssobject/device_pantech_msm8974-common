@@ -32,7 +32,7 @@ index 1d59bac..0653b09 100644
      <bool name="def_swap_volume_keys_on_rotation">false</bool>
  
 diff --git a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java b/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
-index 2057bee..0192eab 100644
+index a9e0dc9..378352f 100644
 --- a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
 +++ b/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
 @@ -37,7 +37,7 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
@@ -66,7 +66,7 @@ index 2057bee..0192eab 100644
          // *** Remember to update DATABASE_VERSION above!
          if (upgradeVersion != newVersion) {
              Log.wtf(TAG, "warning: upgrading settings database to version "
-@@ -479,6 +494,9 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
+@@ -484,6 +499,9 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
              loadBooleanSetting(stmt, LineageSettings.System.NOTIFICATION_LIGHT_PULSE_CUSTOM_ENABLE,
                      R.bool.def_notification_pulse_custom_enable);
  
@@ -76,3 +76,6 @@ index 2057bee..0192eab 100644
              loadBooleanSetting(stmt, LineageSettings.System.SWAP_VOLUME_KEYS_ON_ROTATION,
                      R.bool.def_swap_volume_keys_on_rotation);
  
+-- 
+2.34.1
+

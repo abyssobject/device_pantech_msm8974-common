@@ -15,10 +15,10 @@ Change-Id: I9947d64c3698a9fcaa891cd165016e8e977df119
  2 files changed, 21 insertions(+), 3 deletions(-)
 
 diff --git a/fastboot/fastboot.cpp b/fastboot/fastboot.cpp
-index 13b3593..08ebc10 100644
+index 4bf2f68..c578210 100644
 --- a/fastboot/fastboot.cpp
 +++ b/fastboot/fastboot.cpp
-@@ -94,7 +94,13 @@ Device::BuiltinAction StartFastboot(Device* device, const std::vector<std::strin
+@@ -91,7 +91,13 @@ Device::BuiltinAction StartFastboot(Device* device, const std::vector<std::strin
    // to finish any interrupted tasks.
    std::string err;
    if (!clear_bootloader_message(&err)) {
@@ -34,10 +34,10 @@ index 13b3593..08ebc10 100644
  
    std::vector<std::string> fastboot_menu_items;
 diff --git a/recovery.cpp b/recovery.cpp
-index 44c7261..8aba08c 100644
+index 78ad448..4362066 100644
 --- a/recovery.cpp
 +++ b/recovery.cpp
-@@ -148,7 +148,13 @@ static void FinishRecovery(RecoveryUI* ui) {
+@@ -161,7 +161,13 @@ static void FinishRecovery(RecoveryUI* ui) {
    // Reset to normal system boot so recovery won't cycle indefinitely.
    std::string err;
    if (!clear_bootloader_message(&err)) {
@@ -52,7 +52,7 @@ index 44c7261..8aba08c 100644
    }
  
    // Remove the command file, so recovery won't repeat indefinitely.
-@@ -302,7 +308,13 @@ static InstallResult prompt_and_wipe_data(Device* device) {
+@@ -355,7 +361,13 @@ static InstallResult prompt_and_wipe_data(Device* device) {
    // Reset to normal system boot so recovery won't cycle indefinitely.
    std::string err;
    if (!clear_bootloader_message(&err)) {
@@ -67,3 +67,6 @@ index 44c7261..8aba08c 100644
    }
    // Use a single string and let ScreenRecoveryUI handles the wrapping.
    std::vector<std::string> wipe_data_menu_headers{
+-- 
+2.34.1
+

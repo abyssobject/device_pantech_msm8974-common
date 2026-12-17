@@ -35,7 +35,7 @@ Change-Id: Ia181760524bc7a066baa85ff1a5abba616d573dd
  1 file changed, 13 insertions(+), 2 deletions(-)
 
 diff --git a/src/gallium/drivers/freedreno/a3xx/fd3_program.c b/src/gallium/drivers/freedreno/a3xx/fd3_program.c
-index 1dde7b7..9239eb5 100644
+index 54b2111..c9bd39e 100644
 --- a/src/gallium/drivers/freedreno/a3xx/fd3_program.c
 +++ b/src/gallium/drivers/freedreno/a3xx/fd3_program.c
 @@ -94,6 +94,17 @@ fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
@@ -74,3 +74,6 @@ index 1dde7b7..9239eb5 100644
                    A3XX_SP_FS_CTRL_REG0_SUPERTHREADMODE |
                    COND(fp->need_pixlod, A3XX_SP_FS_CTRL_REG0_PIXLODENABLE) |
                    A3XX_SP_FS_CTRL_REG0_LENGTH(fpbuffersz));
+-- 
+2.34.1
+

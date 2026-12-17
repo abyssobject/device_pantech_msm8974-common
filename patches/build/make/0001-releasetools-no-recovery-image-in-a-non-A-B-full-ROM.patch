@@ -13,7 +13,7 @@ Change-Id: Iefa704c7971d5878df496846a33825baa2e3554c
  1 file changed, 5 insertions(+), 1 deletion(-)
 
 diff --git a/tools/releasetools/non_ab_ota.py b/tools/releasetools/non_ab_ota.py
-index 2d1075e..7abba9f 100644
+index 12f64c2..b0ceb72 100644
 --- a/tools/releasetools/non_ab_ota.py
 +++ b/tools/releasetools/non_ab_ota.py
 @@ -187,7 +187,11 @@ def WriteFullOTAPackage(input_zip, output_file):
@@ -29,3 +29,6 @@ index 2d1075e..7abba9f 100644
    if OPTIONS.two_step:
      if not target_info.get("multistage_support"):
        assert False, "two-step packages not supported by this build"
+-- 
+2.34.1
+

@@ -1,4 +1,4 @@
-From 040187883decfb83b3122e6312a0e3e1951468a9 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ef60-port <ef60-port@localhost>
 Date: Wed, 9 Dec 2026 00:35:40 +0900
 Subject: [PATCH] SettingsLib: kernel version shows who built the kernel

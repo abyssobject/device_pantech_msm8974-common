@@ -18,10 +18,10 @@ Change-Id: I4cac487923c3c701872955f0543bb3cbf8a934fb
  1 file changed, 10 insertions(+)
 
 diff --git a/v4l2/V4L2Device.cpp b/v4l2/V4L2Device.cpp
-index bb020ba..ff3fb61 100644
+index f8df182..a61c39b 100644
 --- a/v4l2/V4L2Device.cpp
 +++ b/v4l2/V4L2Device.cpp
-@@ -2579,6 +2579,16 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
+@@ -2581,6 +2581,16 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
          device->closeDevice();
      }
  
@@ -38,3 +38,6 @@ index bb020ba..ff3fb61 100644
      sDeviceInfosCache[type] = deviceInfos;
  
      return sDeviceInfosCache[type];
+-- 
+2.34.1
+

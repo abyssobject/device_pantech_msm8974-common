@@ -6,17 +6,20 @@ Subject: [PATCH] NetBpfLoad: accept interpreter fallback on arm32 opt-in
 The arm32 eBPF JIT cannot compile some mainline programs (jit len 0);
 the kernel interpreter still runs them, so do not fail the load.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Android 17 port: same change; the JIT check in validateProg() now
+compares against NETBPFLOAD_25Q2_VER instead of BPFLOADER_MAINLINE_25Q2_VERSION.
+
 Change-Id: I99a3e6c5af3d5e0ad9311dafad43c2d398371a72
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  bpf/loader/NetBpfLoad.cpp | 9 +++++++++
  1 file changed, 9 insertions(+)
 
 diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
-index cc93fec..a78dbef 100644
+index 2c75d5f..13d31ab 100644
 --- a/bpf/loader/NetBpfLoad.cpp
 +++ b/bpf/loader/NetBpfLoad.cpp
-@@ -86,6 +86,9 @@ using std::vector;
+@@ -85,6 +85,9 @@ using std::chrono::steady_clock;
  namespace android {
  namespace bpf {
  
@@ -26,9 +29,9 @@ index cc93fec..a78dbef 100644
  // This verifies the macro and the C++ api are in sync, and that they're compile time known.
  constexpr auto useLibBpf = COM_ANDROID_TETHERING_READONLY_FLAGS_USE_LIBBPF;
  static_assert(std::is_same<decltype(useLibBpf), const bool>::value, "useLibBpf must be a boolean.");
-@@ -1059,6 +1062,11 @@ static int validateProg(const borrowed_fd& fd, const char* const progPinLoc) {
+@@ -1004,6 +1007,11 @@ static int validateProg(const borrowed_fd& fd, const char* const progPinLoc) {
  
-     if (!jitLen && api_level_full >= BPFLOADER_MAINLINE_25Q2_VERSION) {
+     if (!jitLen && api_level_full >= NETBPFLOAD_25Q2_VER) {
          ALOGE("Kernel eBPF JIT failure for %s", progPinLoc);
 +        // ef60: the arm32 JIT rejects some programs; the kernel interpreter still runs them.
 +        if (gAllowArm32) {
@@ -38,7 +41,7 @@ index cc93fec..a78dbef 100644
          return -ENOTSUP;
      }
      return 0;
-@@ -1642,6 +1650,7 @@ static int doLoad(char** argv, char * const envp[]) {
+@@ -1590,6 +1598,7 @@ static int doLoad(char** argv, char * const envp[]) {
      // configuration; the bitness checks below then only warn instead of aborting boot.
      const bool allowArm32 = isArm() && isKernel32Bit() && isUserspace32bit() &&
                              android::base::GetBoolProperty("ro.ef60.bpf_allow_arm32", false);
@@ -46,3 +49,6 @@ index cc93fec..a78dbef 100644
      if (allowArm32) ALOGW("ro.ef60.bpf_allow_arm32: pure arm32 kernel+userspace, bitness checks relaxed");
  
      // Technically already required by U, but only enforce on V+
+-- 
+2.34.1
+

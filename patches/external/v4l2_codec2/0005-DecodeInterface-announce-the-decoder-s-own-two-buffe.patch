@@ -27,10 +27,10 @@ Change-Id: I1f3d6b8fb1834f8f4c046a148cd00ef2375c5a4b
  1 file changed, 11 insertions(+), 4 deletions(-)
 
 diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
-index 558c0ea..0500053 100644
+index db560db..588a776 100644
 --- a/components/DecodeInterface.cpp
 +++ b/components/DecodeInterface.cpp
-@@ -287,10 +287,17 @@ DecodeInterface::DecodeInterface(const std::string& name,
+@@ -289,10 +289,17 @@ DecodeInterface::DecodeInterface(const std::string& name,
                           .withConstValue(
                                   new C2StreamBufferTypeSetting::output(0u, C2BufferData::GRAPHIC))
                           .build());
@@ -52,3 +52,6 @@ index 558c0ea..0500053 100644
  
      // This value is set according to the relation between kNumInputBuffers = 16 and the current
      // codec2 framework implementation. Specifically, this generally limits the framework to using
+-- 
+2.34.1
+

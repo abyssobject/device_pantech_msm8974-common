@@ -20,7 +20,7 @@ Change-Id: I0e8e22cc6f293bf8203647b5b502ec35d70bb1c4
  1 file changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
-index 389e0a6..f121a31 100644
+index 8360039..e95439b 100644
 --- a/v4l2/V4L2Decoder.cpp
 +++ b/v4l2/V4L2Decoder.cpp
 @@ -207,7 +207,10 @@ bool V4L2Decoder::setupInputFormat(const uint32_t inputPixelFormat, const size_t
@@ -35,3 +35,6 @@ index 389e0a6..f121a31 100644
      if (!format) {
          ALOGE("Failed to call IOCTL to set input format.");
          return false;
+-- 
+2.34.1
+

@@ -33,10 +33,10 @@ Change-Id: I40c0c3a850297cbb0317b98335f4b7fdd9c1e183
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/NfcNci/src/com/android/nfc/NfcService.java b/NfcNci/src/com/android/nfc/NfcService.java
-index a9cf687..a31b9fe 100644
+index ebf6724..4e7aa86 100644
 --- a/NfcNci/src/com/android/nfc/NfcService.java
 +++ b/NfcNci/src/com/android/nfc/NfcService.java
-@@ -5587,8 +5587,16 @@ public class NfcService implements DeviceHostListener, ForegroundUtils.Callback
+@@ -5945,8 +5945,16 @@ public class NfcService implements DeviceHostListener, ForegroundUtils.Callback
                                  screen_state_mask |= ScreenStateHelper.SCREEN_POLLING_TAG_MASK;
                              }
                          }
@@ -54,3 +54,6 @@ index a9cf687..a31b9fe 100644
                              applyRouting(false);
                          }
                          mDeviceHost.doSetScreenState(screen_state_mask, mIsWlcEnabled);
+-- 
+2.34.1
+

@@ -22,7 +22,7 @@ Change-Id: I7e76a7cfbaa1b19ca81b9abbd46d03454ddd9321
  1 file changed, 7 insertions(+), 4 deletions(-)
 
 diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
-index 0500053..22b8b82 100644
+index 588a776..aa73ed4 100644
 --- a/components/DecodeInterface.cpp
 +++ b/components/DecodeInterface.cpp
 @@ -22,11 +22,14 @@ namespace {
@@ -44,3 +44,6 @@ index 0500053..22b8b82 100644
  // Input bitstream buffer size for up to 4k streams.
  constexpr size_t kInputBufferSizeFor4K = 4 * kInputBufferSizeFor1080p;
  
+-- 
+2.34.1
+

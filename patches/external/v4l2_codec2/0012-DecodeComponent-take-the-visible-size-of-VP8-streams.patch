@@ -87,3 +87,6 @@ index 0935364..685d420 100644
      void updateStreamVisibleSize(const C2ConstLinearBlock& linearBlock);
      // A new input buffer: the held codec config followed by the access unit in |frame|.
      std::optional<C2ConstLinearBlock> prependPendingCsd(const C2ConstLinearBlock& frame);
+-- 
+2.34.1
+

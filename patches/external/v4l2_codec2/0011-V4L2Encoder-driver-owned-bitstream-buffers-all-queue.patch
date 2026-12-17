@@ -126,3 +126,6 @@ index 730827c..16def8d 100644
          kOutputBufferCount) {
          ALOGE("Failed to create V4L2 output buffers.");
          return false;
+-- 
+2.34.1
+

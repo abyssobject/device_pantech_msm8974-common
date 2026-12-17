@@ -213,3 +213,6 @@ index 27905c7..19e300d 100644
      // The device task runner and its sequence checker. We should interact with
      // |mDevice| on this.
      ::base::Thread mDecoderThread{"DecodeComponentDecoderThread"};
+-- 
+2.34.1
+

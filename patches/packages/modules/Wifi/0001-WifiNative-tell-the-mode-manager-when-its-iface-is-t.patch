@@ -31,10 +31,10 @@ Change-Id: I6c9f73f0fdb3e584fc871ad3eb4a24f0ff2d8ad0
  1 file changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/service/java/com/android/server/wifi/WifiNative.java b/service/java/com/android/server/wifi/WifiNative.java
-index 0a03cfe..62670f4 100644
+index e2f6205..eda3c62 100644
 --- a/service/java/com/android/server/wifi/WifiNative.java
 +++ b/service/java/com/android/server/wifi/WifiNative.java
-@@ -977,7 +977,10 @@ public class WifiNative {
+@@ -986,7 +986,10 @@ public class WifiNative {
              // Invoke the external callback only if the iface was not destroyed because of vendor
              // HAL crash. In case of vendor HAL crash, let the crash recovery destroy the mode
              // managers.
@@ -46,3 +46,6 @@ index 0a03cfe..62670f4 100644
                  iface.externalListener.onDestroyed(iface.name);
              }
          }
+-- 
+2.34.1
+

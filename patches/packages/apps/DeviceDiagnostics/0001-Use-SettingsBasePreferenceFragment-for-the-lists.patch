@@ -352,3 +352,6 @@ index 6089d8a..790ea96 100644
      override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
          setPreferencesFromResource(R.xml.preferences_trusted_scan, rootKey)
      }
+-- 
+2.34.1
+

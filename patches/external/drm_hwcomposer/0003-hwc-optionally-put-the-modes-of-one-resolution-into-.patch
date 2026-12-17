@@ -15,8 +15,13 @@ ro.vendor.hwc.drm.use_config_groups=1 gives the modes of one resolution
 without a visible glitch, and a KMS driver that needs a full modeset
 for a new refresh rate does not keep that promise.
 
+Android 17 port: HwcDisplayConfigs::Init() now makes one config per mode
+and output type (kSystem/kSdr with the color pipeline), so the output
+type is part of the group key as well; the property name is unchanged.
+
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 Change-Id: Ieff58a5ff04c61840859b9d8501d8ab3d2c6ea26
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  hwc/HwcDisplayConfigs.cpp | 21 ++++++++++++++++++++-
  utils/properties.cpp      | 12 ++++++++++++
@@ -24,59 +29,57 @@ Change-Id: Ieff58a5ff04c61840859b9d8501d8ab3d2c6ea26
  3 files changed, 33 insertions(+), 1 deletion(-)
 
 diff --git a/hwc/HwcDisplayConfigs.cpp b/hwc/HwcDisplayConfigs.cpp
-index 9a1ff5a..fa8c46b 100644
+index 027ad92..8a47c42 100644
 --- a/hwc/HwcDisplayConfigs.cpp
 +++ b/hwc/HwcDisplayConfigs.cpp
-@@ -21,8 +21,12 @@
+@@ -19,6 +19,9 @@
  #include <cmath>
  #include <cstring>
  
 +#include <map>
 +#include <tuple>
 +
- #include "compositor/DisplayInfo.h"
  #include "drm/DrmConnector.h"
-+#include "utils/properties.h"
- 
- constexpr uint32_t kHeadlessModeDisplayWidthMm = 163;
- constexpr uint32_t kHeadlessModeDisplayHeightMm = 122;
-@@ -107,6 +111,9 @@ bool HwcDisplayConfigs::Init(DrmConnector &connector) {
+ #include "drm/DrmMode.h"
+ #include "utils/log.h"
+@@ -116,6 +119,9 @@ bool HwcDisplayConfigs::Init(DrmConnector &connector) {
  
    ConfigId first_config_id = next_config_id;
    uint32_t next_group_id = 1;
 +  const bool use_config_groups = Properties::UseConfigGroups();
-+  // (width, height, interlaced) -> group, when modes are grouped
-+  std::map<std::tuple<uint16_t, uint16_t, bool>, uint32_t> groups;
-   for (const auto &mode : connector.GetModes()) {
-     bool disabled = false;
-     if ((mode.GetRawMode().flags & DRM_MODE_FLAG_3D_MASK) != 0) {
-@@ -116,7 +123,19 @@ bool HwcDisplayConfigs::Init(DrmConnector &connector) {
-     }
++  // (width, height, interlaced, output type) -> group, when modes are grouped
++  std::map<std::tuple<uint16_t, uint16_t, bool, OutputType>, uint32_t> groups;
  
-     const ConfigId new_config_id = next_config_id++;
--    const uint32_t new_group_id = next_group_id++;
-+    uint32_t new_group_id = 0;
-+    if (use_config_groups) {
-+      const auto &raw = mode.GetRawMode();
-+      const auto key = std::make_tuple(raw.hdisplay, raw.vdisplay,
-+                                       (raw.flags & DRM_MODE_FLAG_INTERLACE) !=
-+                                           0);
-+      auto it = groups.find(key);
-+      if (it == groups.end())
-+        it = groups.emplace(key, next_group_id++).first;
-+      new_group_id = it->second;
-+    } else {
-+      new_group_id = next_group_id++;
-+    }
-     hwc_configs[new_config_id] = {
-         .id = new_config_id,
-         .group_id = new_group_id,
+   for (const auto &output_type : hwc_supported_output_types) {
+     for (const auto &mode : connector.GetModes()) {
+@@ -127,7 +133,20 @@ bool HwcDisplayConfigs::Init(DrmConnector &connector) {
+       }
+ 
+       const ConfigId new_config_id = next_config_id++;
+-      const uint32_t new_group_id = next_group_id++;
++      uint32_t new_group_id = 0;
++      if (use_config_groups) {
++        const auto &raw = mode.GetRawMode();
++        const auto key = std::make_tuple(raw.hdisplay, raw.vdisplay,
++                                         (raw.flags &
++                                          DRM_MODE_FLAG_INTERLACE) != 0,
++                                         output_type);
++        auto it = groups.find(key);
++        if (it == groups.end())
++          it = groups.emplace(key, next_group_id++).first;
++        new_group_id = it->second;
++      } else {
++        new_group_id = next_group_id++;
++      }
+       hwc_configs[new_config_id] = {
+           .id = new_config_id,
+           .group_id = new_group_id,
 diff --git a/utils/properties.cpp b/utils/properties.cpp
-index 5a874c5..ca05330 100644
+index f8063a9..c44e26f 100644
 --- a/utils/properties.cpp
 +++ b/utils/properties.cpp
-@@ -144,4 +144,16 @@ auto Properties::GetDevicePath() -> std::string {
-   return {path_pattern};
+@@ -168,4 +168,16 @@ auto Properties::DropDrmMasterAfterInit() -> bool {
+   return (property_get_bool("ro.vendor.hwc.drop_drm_master", 0) != 0);
  }
  
 +/**
@@ -91,16 +94,19 @@ index 5a874c5..ca05330 100644
 +  return (property_get_bool("ro.vendor.hwc.drm.use_config_groups", 0) != 0);
 +}
 +
- }  // namespace android
+ }  // namespace android::drm_hwcomposer
 diff --git a/utils/properties.h b/utils/properties.h
-index e127761..4647bed 100644
+index 1c9b182..e8f3b0f 100644
 --- a/utils/properties.h
 +++ b/utils/properties.h
-@@ -36,6 +36,7 @@ class Properties {
-   static auto GetCtmHandling() -> CtmHandling;
-   static auto GetBackendOverride() -> std::string;
-   static auto GetDevicePath() -> std::string;
+@@ -40,6 +40,7 @@ class Properties {
+   static auto DropDrmMasterAfterInit() -> bool;
+   static auto ForcedHolePunchingEnabled() -> bool;
+   static auto ForceP3Support() -> bool;
 +  static auto UseConfigGroups() -> bool;
  };
  
- }  // namespace android
+ }  // namespace android::drm_hwcomposer
+-- 
+2.34.1
+

@@ -16,10 +16,10 @@ Change-Id: Id3000162704387e503cd30a26a45a16d78baf9d6
  2 files changed, 19 insertions(+), 3 deletions(-)
 
 diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
-index d616f3a39..e646296b1 100644
+index 73ca56d32..1f76cb588 100644
 --- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
 +++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
-@@ -152,6 +152,20 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -160,6 +160,20 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
       */
      private static final String USB_CONTROLLER_NAME_PROPERTY = "sys.usb.controller";
  
@@ -40,7 +40,7 @@ index d616f3a39..e646296b1 100644
      private static final String USB_STATE_MATCH =
              "DEVPATH=/devices/virtual/android_usb/android0";
      private static final String ACCESSORY_START_MATCH =
-@@ -475,9 +489,10 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -600,9 +614,10 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
          mUEventObserver.startObserving(ACCESSORY_START_MATCH);
  
          mEnableUdcSysfsUsbStateUpdate =
@@ -51,15 +51,15 @@ index d616f3a39..e646296b1 100644
 +                && SELinux.getGenfsLabelsVersion() > MIN_SELINUX_GENFS_LABELS_VERSION)
 +                || isUdcSysfsStateOnly();
  
+         Slog.d(TAG, "Enable UDC Sysfs USB State Update: " + mEnableUdcSysfsUsbStateUpdate);
          if (mEnableUdcSysfsUsbStateUpdate) {
-             mUEventObserver.startObserving(UDC_SUBSYS_MATCH);
 diff --git a/services/usb/java/com/android/server/usb/UsbService.java b/services/usb/java/com/android/server/usb/UsbService.java
-index 8a724d255..06717ecdf 100644
+index d8a1ef2e2..dafa69da4 100644
 --- a/services/usb/java/com/android/server/usb/UsbService.java
 +++ b/services/usb/java/com/android/server/usb/UsbService.java
-@@ -216,7 +216,8 @@ public class UsbService extends IUsbManager.Stub {
-         if (pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
-             mHostManager = new UsbHostManager(context, mAlsaManager, mPermissionManager);
+@@ -239,7 +239,8 @@ public class UsbService extends IUsbManager.Stub {
+             mAuthManager = new UsbAuthManager(context, mUserManager, mHostManager);
+             mHostManager.setAuthManager(mAuthManager);
          }
 -        if (new File("/sys/class/android_usb").exists()) {
 +        if (new File("/sys/class/android_usb").exists()
@@ -67,3 +67,6 @@ index 8a724d255..06717ecdf 100644
              mDeviceManager = new UsbDeviceManager(context, mAlsaManager, mSettingsManager,
                      mPermissionManager);
          }
+-- 
+2.34.1
+

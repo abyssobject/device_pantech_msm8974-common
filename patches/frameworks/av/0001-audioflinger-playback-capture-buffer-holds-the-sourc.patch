@@ -42,10 +42,10 @@ Change-Id: I7d056f9b4e18850b48faf8b1e733f6a4f7809446
  1 file changed, 10 insertions(+)
 
 diff --git a/services/audioflinger/AudioFlinger.cpp b/services/audioflinger/AudioFlinger.cpp
-index 1c19c2b..0e3e043 100644
+index a3a893b..49abbd3 100644
 --- a/services/audioflinger/AudioFlinger.cpp
 +++ b/services/audioflinger/AudioFlinger.cpp
-@@ -3865,6 +3865,16 @@ void AudioFlinger::updateSecondaryOutputsForTrack_l(
+@@ -4022,6 +4022,16 @@ void AudioFlinger::updateSecondaryOutputsForTrack_l(
          // That value should not impact latency as the secondary track is started before
          // its buffer is full, see frameCountToBeReady.
          size_t frameCount = frameCountToBeReady + 2 * (sourceFrameCount + sinkFrameCount);
@@ -62,3 +62,6 @@ index 1c19c2b..0e3e043 100644
          // The frameCount should also not be smaller than the secondary thread min frame
          // count
          size_t minFrameCount = AudioSystem::calculateMinFrameCount(
+-- 
+2.34.1
+

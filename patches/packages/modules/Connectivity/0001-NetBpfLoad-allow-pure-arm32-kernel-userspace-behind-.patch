@@ -14,11 +14,11 @@ Change-Id: I04376fed4c22a7f873979b7e947f83290a851728
  1 file changed, 13 insertions(+), 4 deletions(-)
 
 diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
-index 2388647..cc93fec 100644
+index d4853ba..2c75d5f 100644
 --- a/bpf/loader/NetBpfLoad.cpp
 +++ b/bpf/loader/NetBpfLoad.cpp
-@@ -1637,22 +1637,29 @@ static int doLoad(char** argv, char * const envp[]) {
-         ALOGW("Android 25Q4 requires kernel 5.10.");
+@@ -1585,22 +1585,29 @@ static int doLoad(char** argv, char * const envp[]) {
+         return 7;
      }
  
 +    // ef60 (MSM8974, ARMv7 only): the SoC cannot run a 64-bit kernel or userspace at all.
@@ -50,7 +50,7 @@ index 2388647..cc93fec 100644
      }
  
      // Various known ABI layout issues, particularly wrt. bpf and ipsec/xfrm.
-@@ -1724,6 +1731,8 @@ static int doLoad(char** argv, char * const envp[]) {
+@@ -1673,6 +1680,8 @@ static int doLoad(char** argv, char * const envp[]) {
              // also exempt Arm devices upgrading with major kernel rev from T-
              // might possibly be better for them to run with a newer kernel...
              ALOGW("[Arm KernelUpRev] 32-bit userspace unsupported on 6.2+ kernels.");
@@ -59,7 +59,7 @@ index 2388647..cc93fec 100644
          } else if (isArm()) {
              ALOGE("[Arm] 64-bit userspace required on 6.2+ kernels (%d).", first_api_level);
              return 12;
-@@ -1743,7 +1752,7 @@ static int doLoad(char** argv, char * const envp[]) {
+@@ -1692,7 +1701,7 @@ static int doLoad(char** argv, char * const envp[]) {
      if (isUserspace32bit() && isAtLeastKernelVersion(6, 13)) {
          // due to previous check only reachable on Arm && (<=T kernel uprev || TV || Wear)
          ALOGE("64-bit userspace required on 6.13+ kernels.");
@@ -68,3 +68,6 @@ index 2388647..cc93fec 100644
      }
  
      if (isAtLeast25Q2) {
+-- 
+2.34.1
+

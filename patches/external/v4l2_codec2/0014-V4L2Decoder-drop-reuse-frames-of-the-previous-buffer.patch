@@ -24,7 +24,7 @@ Change-Id: Ide5da4b08f0620ad09ec4d73a7a01d29fb35103d
  2 files changed, 25 insertions(+), 1 deletion(-)
 
 diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
-index f121a31..0bbc948 100644
+index e95439b..4cd549b 100644
 --- a/v4l2/V4L2Decoder.cpp
 +++ b/v4l2/V4L2Decoder.cpp
 @@ -345,6 +345,8 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
@@ -36,7 +36,7 @@ index f121a31..0bbc948 100644
  
      const size_t adjustedNumOutputBuffers =
              mOutputQueue->allocateBuffers(*numOutputBuffers, memory);
-@@ -852,10 +854,27 @@ void V4L2Decoder::tryFetchVideoFrame() {
+@@ -854,10 +856,27 @@ void V4L2Decoder::tryFetchVideoFrame() {
      mReuseFrameQueue.pop();
  
      // Avoid recursive calls
@@ -88,3 +88,6 @@ index c825f74..b1fcdfb 100644
  
      // Block IDs can be arbitrarily large, but we only have a limited number of
      // buffers. This maintains an association between a block ID and a specific
+-- 
+2.34.1
+

@@ -27,20 +27,28 @@ more than one type for /data:
    Format data (keep ext4)
    Format data as f2fs
 
-The choice goes to WipeData() as the new type, which formats /cache with
-it as well (as "--reformat_data=" does). Nothing changes on a device
-with one fstab entry per mount point.
+Nothing changes on a device with one fstab entry per mount point.
+
+Android 17 (LineageOS 24.0 recovery): format_volume() already formats
+with a requested type, and there is a separate "Format data as f2fs"
+menu item, which stays. A wipe without a type still took the first
+entry; it now keeps the filesystem on the device, through the same
+requested-type path. The plain "Format data" question offers the other
+types, also f2fs back to ext4, which no menu offered. WipeData() of
+Android 17 formats only /data with the chosen type; /cache and /metadata
+keep the filesystem they have.
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Change-Id: I45f252fcb5d21f5f2fad61ccc2750cd52cb7a1a2
 ---
- recovery.cpp                                  | 38 ++++++++++---
+ recovery.cpp                                  | 46 ++++++++++++++++---
  recovery_utils/include/recovery_utils/roots.h |  7 +++
- recovery_utils/roots.cpp                      | 54 ++++++++++++++++++-
- 3 files changed, 92 insertions(+), 7 deletions(-)
+ recovery_utils/roots.cpp                      | 43 +++++++++++++++++
+ 3 files changed, 90 insertions(+), 6 deletions(-)
 
 diff --git a/recovery.cpp b/recovery.cpp
-index fa909c5..69c5080 100644
+index 1928d23..4818f33 100644
 --- a/recovery.cpp
 +++ b/recovery.cpp
 @@ -26,6 +26,7 @@
@@ -51,30 +59,37 @@ index fa909c5..69c5080 100644
  #include <functional>
  #include <iterator>
  #include <memory>
-@@ -258,15 +259,38 @@ bool ask_to_continue_spl_downgrade(Device* device) {
-     "Install anyway?");
+@@ -267,16 +268,47 @@ int set_slot(Device* device) {
+   return ret.success ? 0 : 1;
  }
  
--static bool ask_to_wipe_data(Device* device) {
-+// new_fstype: "" = every volume keeps the filesystem it has; otherwise the type the user picked
-+// for the format. The extra items are only there when the fstab offers more than one
-+// filesystem for /data (an ext4 and an f2fs entry).
-+static bool ask_to_wipe_data(Device* device, std::string* new_fstype) {
-   std::vector<std::string> headers{ "Format user data?", "This includes internal storage.", "THIS CANNOT BE UNDONE!" };
-   std::vector<std::string> items{ " Cancel", " Format data" };
+-static bool ask_to_wipe_data(Device* device, bool f2fs = false) {
++// new_fstype (plain "Format data" only): "" = every volume keeps the filesystem it has; otherwise
++// the type the user picked for the format. The extra items are only there when the fstab offers
++// more than one filesystem for /data (an ext4 and an f2fs entry), so that the other filesystem
++// can be chosen - also back from f2fs to ext4 - without a PC.
++static bool ask_to_wipe_data(Device* device, bool f2fs = false,
++                             std::string* new_fstype = nullptr) {
+   std::vector<std::string> headers{ f2fs ? "Format user data as f2fs?" : "Format user data?",
+                                     "This includes internal storage.", "THIS CANNOT BE UNDONE!" };
+   std::vector<std::string> items{ " Cancel", f2fs ? " Format data as f2fs" : " Format data" };
 +  std::vector<std::string> item_fstype{ "", "" };
 +
-+  new_fstype->clear();
-+  const std::vector<std::string> types = volume_fs_types("/data");
-+  if (types.size() > 1) {
-+    const std::string current = volume_current_fs_type("/data");
-+    if (std::find(types.begin(), types.end(), current) != types.end()) {
-+      items[1] = " Format data (keep " + current + ")";
-+    }
-+    for (const auto& type : types) {
-+      if (type != current) {
-+        items.push_back(" Format data as " + type);
-+        item_fstype.push_back(type);
++  if (new_fstype != nullptr) {
++    new_fstype->clear();
++  }
++  if (!f2fs && new_fstype != nullptr) {
++    const std::vector<std::string> types = volume_fs_types("/data");
++    if (types.size() > 1) {
++      const std::string current = volume_current_fs_type("/data");
++      if (std::find(types.begin(), types.end(), current) != types.end()) {
++        items[1] = " Format data (keep " + current + ")";
++      }
++      for (const auto& type : types) {
++        if (type != current) {
++          items.push_back(" Format data as " + type);
++          item_fstype.push_back(type);
++        }
 +      }
 +    }
 +  }
@@ -87,38 +102,40 @@ index fa909c5..69c5080 100644
 +  if (chosen_item == 0 || chosen_item >= items.size()) {
 +    return false;
 +  }
-+  *new_fstype = item_fstype[chosen_item];
++  if (new_fstype != nullptr) {
++    *new_fstype = item_fstype[chosen_item];
++  }
 +  return true;
  }
  
  bool ask_to_cancel_ota(Device* device) {
-@@ -388,9 +412,10 @@ static InstallResult prompt_and_wipe_data(Device* device) {
+@@ -398,9 +430,10 @@ static InstallResult prompt_and_wipe_data(Device* device) {
        return INSTALL_SUCCESS;  // Just reboot, no wipe; not a failure, user asked for it
      }
  
 -    if (ask_to_wipe_data(device)) {
 +    std::string new_fstype;
-+    if (ask_to_wipe_data(device, &new_fstype)) {
++    if (ask_to_wipe_data(device, false, &new_fstype)) {
        CHECK(device->GetReason().has_value());
 -      if (WipeData(device)) {
 +      if (WipeData(device, false, new_fstype)) {
          return INSTALL_SUCCESS;
        } else {
          return INSTALL_ERROR;
-@@ -635,8 +660,9 @@ change_menu:
+@@ -655,8 +688,9 @@ change_menu:
        case Device::WIPE_DATA:
          save_current_log = true;
          if (ui->IsTextVisible()) {
 -          if (ask_to_wipe_data(device)) {
 -            WipeData(device);
 +          std::string new_fstype;
-+          if (ask_to_wipe_data(device, &new_fstype)) {
++          if (ask_to_wipe_data(device, false, &new_fstype)) {
 +            WipeData(device, false, new_fstype);
            }
          } else {
            WipeData(device);
 diff --git a/recovery_utils/include/recovery_utils/roots.h b/recovery_utils/include/recovery_utils/roots.h
-index aa7b0ee..0afeee0 100644
+index 6ef7458..e23a279 100644
 --- a/recovery_utils/include/recovery_utils/roots.h
 +++ b/recovery_utils/include/recovery_utils/roots.h
 @@ -17,6 +17,7 @@
@@ -129,9 +146,9 @@ index aa7b0ee..0afeee0 100644
  
  #include <fstab/fstab.h>
  
-@@ -28,6 +29,12 @@ void load_volume_table();
- // Return the Volume* record for this mount point (or nullptr).
- Volume* volume_for_mount_point(const std::string& mount_point);
+@@ -32,6 +33,12 @@ Volume* volume_for_mount_point(const std::string& mount_point);
+ // primary (first) entry uses a different filesystem and a later entry uses 'fs_type'.
+ bool HasFsTypeFallback(const std::string& volume, const std::string& fs_type);
  
 +// The filesystem types ("ext4", "f2fs") that the fstab has an entry for at this mount point.
 +std::vector<std::string> volume_fs_types(const std::string& mount_point);
@@ -143,19 +160,11 @@ index aa7b0ee..0afeee0 100644
  // success (volume is mounted).
  int ensure_path_mounted(const std::string& path);
 diff --git a/recovery_utils/roots.cpp b/recovery_utils/roots.cpp
-index aef1347..da5a05a 100644
+index e3acf67..56e073b 100644
 --- a/recovery_utils/roots.cpp
 +++ b/recovery_utils/roots.cpp
-@@ -27,6 +27,7 @@
- #include <sys/mount.h>
- 
- #include <iostream>
-+#include <algorithm>
- #include <string>
- #include <vector>
- 
-@@ -131,6 +132,30 @@ Volume* volume_for_mount_point(const std::string& mount_point) {
-   return android::fs_mgr::GetEntryForMountPoint(&fstab, mount_point);
+@@ -142,6 +142,30 @@ bool HasFsTypeFallback(const std::string& volume, const std::string& fs_type) {
+                      [&](const FstabEntry* e) { return e->fs_type == fs_type; });
  }
  
 +std::vector<std::string> volume_fs_types(const std::string& mount_point) {
@@ -182,42 +191,35 @@ index aef1347..da5a05a 100644
 +  return type;
 +}
 +
- // Mount the volume specified by path at the given mount_point.
- int ensure_path_mounted_at(const std::string& path, const std::string& mount_point) {
-   return android::fs_mgr::EnsurePathMounted(&fstab, path, mount_point) ? 0 : -1;
-@@ -264,7 +289,34 @@ int format_volume(const std::string& volume, const std::string& directory,
+ static FstabEntry* FallbackEntryMatchingDisk(const std::string& path) {
+   const auto entries = android::fs_mgr::GetEntriesForPath(&fstab, path);
+   if (entries.size() < 2) {
+@@ -315,6 +339,25 @@ int format_volume(const std::string& volume, const std::string& directory,
      return -1;
    }
  
--  const FstabEntry* v = LocateFormattableEntry(entries);
-+  // A mount point can have one fstab entry per filesystem type (ext4 and f2fs). The first
-+  // entry used to decide: a factory reset turned an ext4 /data into f2fs and an f2fs /cache
-+  // into ext4, whatever the user had chosen. Take the entry of the type that was asked for,
-+  // or - when no type was asked for - of the filesystem that is on the device now; only a
-+  // blank or unknown device falls back to the first entry.
-+  const FstabEntry* v = nullptr;
-+  if (entries.size() > 1) {
-+    std::string wanted(new_fstype);
-+    if (wanted.empty()) {
-+      if (char* detected = blkid_get_tag_value(nullptr, "TYPE", entries[0]->blk_device.c_str())) {
-+        wanted = detected;
-+        free(detected);
++  // A mount point can have one fstab entry per filesystem type (ext4 and f2fs). Without a
++  // requested type the first entry used to decide: a factory reset turned an ext4 /data into
++  // f2fs and an f2fs /cache into ext4, whatever the user had chosen. Keep the filesystem that is
++  // on the device now; only a blank or unknown device stays with the first entry.
++  if (new_fstype.empty() && entries.size() > 1) {
++    if (char* detected = blkid_get_tag_value(nullptr, "TYPE", v->blk_device.c_str())) {
++      const std::string current(detected);
++      free(detected);
++      auto it = std::find_if(entries.begin(), entries.end(), [&](const FstabEntry* e) {
++        return e->mount_point == volume && e->fs_type == current;
++      });
++      if (it != entries.end() && (*it)->fs_type != v->fs_type) {
++        new_fstype = (*it)->fs_type;
++        LOG(INFO) << "format_volume: " << volume << " keeps the filesystem it has (" << current
++                  << ")";
 +      }
 +    }
-+    for (auto&& entry : entries) {
-+      if (!wanted.empty() && entry->fs_type == wanted) {
-+        v = entry;
-+        break;
-+      }
-+    }
-+    if (v != nullptr) {
-+      LOG(INFO) << "format_volume: " << volume << " as " << v->fs_type
-+                << (new_fstype.empty() ? " (the filesystem it has now)" : " (requested)");
-+    }
 +  }
-+  if (v == nullptr) {
-+    v = LocateFormattableEntry(entries);
-+  }
-   if (v == nullptr) {
-     LOG(ERROR) << "Unable to find formattable entry for \"" << volume << "\"";
-     return -1;
++
+   FstabEntry requested_entry;
+   if (!new_fstype.empty() && v->fs_type != new_fstype) {
+     auto it = std::find_if(entries.begin(), entries.end(), [&](const FstabEntry* e) {
+-- 
+2.34.1
+

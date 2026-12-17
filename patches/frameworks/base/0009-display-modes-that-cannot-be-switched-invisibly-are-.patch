@@ -32,10 +32,10 @@ Change-Id: I20bc1d3889f5ef82fd51ec565f1627bc5dcb60b3
  4 files changed, 45 insertions(+), 5 deletions(-)
 
 diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
-index 8700c492f..a4cfd77e9 100644
+index 02fdb00c3..c49258e05 100644
 --- a/core/res/res/values/config.xml
 +++ b/core/res/res/values/config.xml
-@@ -5874,6 +5874,14 @@
+@@ -6055,6 +6055,14 @@
           non-zero. -->
      <integer name="config_defaultPeakRefreshRate">0</integer>
  
@@ -51,10 +51,10 @@ index 8700c492f..a4cfd77e9 100644
           prevent the framework from using higher refresh rates, even if display modes with higher
           refresh rates are available from hardware composer. Only has an effect if this value and
 diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
-index abb2ff71b..653109638 100644
+index c3241e9f5..6dc14f41c 100644
 --- a/core/res/res/values/symbols.xml
 +++ b/core/res/res/values/symbols.xml
-@@ -4617,6 +4617,7 @@
+@@ -4747,6 +4747,7 @@
    <!-- For high refresh rate displays -->
    <java-symbol type="integer" name="config_defaultRefreshRate" />
    <java-symbol type="integer" name="config_defaultPeakRefreshRate" />
@@ -63,10 +63,10 @@ index abb2ff71b..653109638 100644
    <java-symbol type="integer" name="config_externalDisplayPeakWidth" />
    <java-symbol type="integer" name="config_externalDisplayPeakHeight" />
 diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
-index b14448356..8635b3ade 100644
+index a1ee5f69a..533d9ecc9 100644
 --- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
 +++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
-@@ -231,6 +231,8 @@ public class DisplayModeDirector {
+@@ -242,6 +242,8 @@ public class DisplayModeDirector {
          mSystemRequestObserver = mInjector.getSystemRequestObserver(mVotesStorage);
          mAlwaysRespectAppRequest = false;
          mSupportsFrameRateOverride = injector.supportsFrameRateOverride();
@@ -75,7 +75,7 @@ index b14448356..8635b3ade 100644
      }
  
      /**
-@@ -303,6 +305,17 @@ public class DisplayModeDirector {
+@@ -316,6 +318,17 @@ public class DisplayModeDirector {
                  return new DesiredDisplayModeSpecs();
              }
  
@@ -92,8 +92,8 @@ index b14448356..8635b3ade 100644
 +
              List<Display.Mode> availableModes = new ArrayList<>();
              availableModes.add(defaultMode);
-             VoteSummary primarySummary = new VoteSummary(isVrrSupportedLocked(displayId),
-@@ -354,6 +367,13 @@ public class DisplayModeDirector {
+             VoteSummary primarySummary =
+@@ -375,6 +388,13 @@ public class DisplayModeDirector {
  
              appRequestSummary.limitRefreshRanges(primarySummary);
  
@@ -107,8 +107,8 @@ index b14448356..8635b3ade 100644
              Display.Mode baseMode = primarySummary.selectBaseMode(availableModes, defaultMode);
              if (mVotesStatsReporter != null) {
                  mVotesStatsReporter.reportVotesActivated(displayId, lowestConsideredPriority,
-@@ -373,11 +393,6 @@ public class DisplayModeDirector {
-                         ranges, ranges, mBrightnessObserver.getIdleScreenRefreshRateConfig());
+@@ -394,11 +414,6 @@ public class DisplayModeDirector {
+                         ranges, ranges, mBrightnessObserver.getIdleScreenRefreshRateConfig(), null);
              }
  
 -            boolean modeSwitchingDisabled =
@@ -118,12 +118,12 @@ index b14448356..8635b3ade 100644
 -
              if (modeSwitchingDisabled || primarySummary.disableRefreshRateSwitching) {
                  float fps = baseMode.getRefreshRate();
-                 primarySummary.disableModeSwitching(fps);
+                 float vsyncRate = baseMode.getVsyncRate();
 diff --git a/services/core/java/com/android/server/display/mode/VoteSummary.java b/services/core/java/com/android/server/display/mode/VoteSummary.java
-index 840b93016..f7190328c 100644
+index 61efc48c9..48d9d5e16 100644
 --- a/services/core/java/com/android/server/display/mode/VoteSummary.java
 +++ b/services/core/java/com/android/server/display/mode/VoteSummary.java
-@@ -166,6 +166,22 @@ final class VoteSummary {
+@@ -182,6 +182,22 @@ final class VoteSummary {
          return availableModes;
      }
  
@@ -145,4 +145,7 @@ index 840b93016..f7190328c 100644
 +
      Display.Mode selectBaseMode(List<Display.Mode> availableModes, Display.Mode defaultMode) {
          // The base mode should be as close as possible to the app requested mode. Since all the
-         // available modes already have the same size, we just need to look for a matching refresh
+         // available modes already have the same size, we just need to look for a matching
+-- 
+2.34.1
+

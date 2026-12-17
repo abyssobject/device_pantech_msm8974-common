@@ -1,7 +1,7 @@
-From 8a108c778e4d6b07a9b5eec16d9b917d51de6ae5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ef60-port <ef60-port@localhost>
 Date: Wed, 16 Dec 2026 05:43:29 +0900
-Subject: [PATCH 9/9] usb: no android_usb state read on UDC sysfs devices
+Subject: [PATCH] usb: no android_usb state read on UDC sysfs devices
 
 Without the legacy android_usb class the connection state comes from the
 UDC gadget monitor, but both UsbHandler constructors still read
@@ -15,10 +15,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 12 insertions(+), 4 deletions(-)
 
 diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
-index cf6783aa4..92c7687d5 100644
+index f3937b958..73ca56d32 100644
 --- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
 +++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
-@@ -2054,8 +2054,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -2190,8 +2190,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                  mUsbSpeed = UsbSpeed.UNKNOWN;
                  mCurrentGadgetHalVersion = UsbManager.GADGET_HAL_NOT_SUPPORTED;
  
@@ -33,7 +33,7 @@ index cf6783aa4..92c7687d5 100644
              } catch (Exception e) {
                  Slog.e(TAG, "Error initializing UsbHandler", e);
              }
-@@ -2449,8 +2453,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -2583,8 +2587,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                      mCurrentGadgetHalVersion = UsbManager.GADGET_HAL_V1_0;
                      updateUsbGadgetHalVersion();
                  }

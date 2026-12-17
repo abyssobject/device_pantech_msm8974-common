@@ -65,3 +65,6 @@ index 242e2c0..fbc674d 100644
      private void cancelNotification() {
          if (mVisibleLedBrightness > 0) {
              mLedHandler.removeMessages(0);
+-- 
+2.34.1
+

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ef60-port <ef60-port@localhost>
 Date: Fri, 11 Dec 2026 22:34:11 +0900
-Subject: [PATCH 4/4] recovery: no misc partition: nothing to reset is not a
- failed data wipe
+Subject: [PATCH] recovery: no misc partition: nothing to reset is not a failed
+ data wipe
 
 WipeData() resets the memtag message in the misc partition after the
 volumes are formatted and counts a failure of that as a failed wipe. A
@@ -24,7 +24,7 @@ Change-Id: I147fad5468ce77394b82071edd3fee5ae9a34577
  1 file changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/install/wipe_data.cpp b/install/wipe_data.cpp
-index 6cce36c..66a7cc1 100644
+index 6bd60c3..bb34435 100644
 --- a/install/wipe_data.cpp
 +++ b/install/wipe_data.cpp
 @@ -158,8 +158,14 @@ bool WipeData(Device* device, bool keep_memtag_mode, std::string_view data_fstyp
@@ -44,3 +44,6 @@ index 6cce36c..66a7cc1 100644
      }
    }
    if (success) {
+-- 
+2.34.1
+

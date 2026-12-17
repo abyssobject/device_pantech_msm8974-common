@@ -55,3 +55,6 @@ index 8a9787b..234c4e4 100644
          idMap = ImplDefinedToRGBXMap::create(inputBlock);
          if (!idMap) {
              ALOGE("Unable to parse RGBX_8888 from IMPLEMENTATION_DEFINED");
+-- 
+2.34.1
+

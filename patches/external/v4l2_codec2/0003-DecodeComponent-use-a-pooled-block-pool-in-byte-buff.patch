@@ -95,3 +95,6 @@ index ae5cd34..4413504 100644
          if (blockPoolData->getType() != _C2BlockPoolData::TYPE_BUFFERPOOL) {
              ALOGE("Obtained C2GraphicBlock is not bufferpool-backed.");
              return std::nullopt;
+-- 
+2.34.1
+
