@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 08:14:09 +0900
+Subject: [PATCH] casefolding_remover: take FS_IOC_GETFLAGS/SETFLAGS from libc
+
+The requests were written as the 64-bit numbers (0x80086601, 0x40086602):
+_IOR('f', 1, long) carries the size of long, so on 32-bit ARM the request
+is 0x80046601 and the kernel answered the 64-bit one with ENOTTY.
+casefolding_remover could then never read or set the casefold flag of
+/data/media. libc has the requests for the target.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ifcd107daa0a6f7e710841ccd39478cb8980082d5
+---
+ src/main.rs | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/main.rs b/src/main.rs
+index 1d2474d..7257a23 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -39,8 +39,10 @@ use rustix::fs::{
+ use rustutils::android::system_properties;
+ use std::{fs, io, path::Path};
+ 
+-const FS_IOC_GETFLAGS: libc::c_int = 0x80086601u32 as i32;
+-const FS_IOC_SETFLAGS: libc::c_int = 0x40086602u32 as i32;
++// _IOR/_IOW('f', 1/2, long): the size of long is part of the request, so take them from libc for
++// the target (0x80086601 is the 64-bit request; a 32-bit kernel does not know it, ENOTTY)
++const FS_IOC_GETFLAGS: libc::c_int = libc::FS_IOC_GETFLAGS as libc::c_int;
++const FS_IOC_SETFLAGS: libc::c_int = libc::FS_IOC_SETFLAGS as libc::c_int;
+ const FS_CASEFOLD_FL: u64 = 0x40000000;
+ 
+ const ADJUSTED_PROP: &str = "ro.casefolding.adjusted";
+-- 
+2.34.1
+
