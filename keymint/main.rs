@@ -15,7 +15,8 @@
  */
 
 //! KeyMint HAL of the ef60: hardware/interfaces/security/keymint/aidl/default/main.rs, except
-//! that IRemotelyProvisionedComponent is not registered (see Android.bp for why).
+//! that IRemotelyProvisionedComponent is not registered (see Android.bp for why) and that the root
+//! of trust is the real state of the bootloader (see send_boot_info).
 //!
 //! The TA runs in-process, so this is **not** a secure implementation (CDD 9.11 [C-1-1]).
 
@@ -29,6 +30,9 @@ static SERVICE_INSTANCE: &str = "default";
 
 /// HALs served. No IRemotelyProvisionedComponent: the device has no RKP server.
 const EF60_HALS: &[Hal] = &[Hal::KeyMintDevice, Hal::SecureClock, Hal::SharedSecret];
+
+/// VerifiedBootState::Unverified of the KeyMint wire format.
+const VERIFIED_BOOT_STATE_UNVERIFIED: i32 = 2;
 
 fn main() {
     if let Err(HalServiceError(e)) = inner_main() {
@@ -57,7 +61,8 @@ fn inner_main() -> Result<(), HalServiceError> {
     // Create a TA in-process, which acts as a local channel for communication.
     let channel = Arc::new(Mutex::new(LocalTa::new()));
 
-    kmr_hal_nonsecure::send_boot_info_and_attestation_id_info(&channel)?;
+    send_boot_info(&channel)?;
+    kmr_hal_nonsecure::send_attestation_id_info(&channel)?;
 
     // Let the TA know information about the userspace environment.
     if let Err(e) = kmr_hal::send_hal_info(channel.lock().unwrap().deref_mut()) {
@@ -69,6 +74,24 @@ fn inner_main() -> Result<(), HalServiceError> {
     binder::ProcessState::join_thread_pool();
     info!("KeyMint HAL service is terminating."); // should not reach here
     Ok(())
+}
+
+/// Send the boot information to the TA, with the real bootloader state of the ef60.
+///
+/// The TA binds every key blob to the root of trust (verified boot key, lock state, verified boot
+/// state). get_boot_info() takes it from ro.boot.vbmeta.device_state and
+/// ro.boot.verifiedbootstate, but init overrides those two for the apps ("locked", "green"), and
+/// whether it does so depends on the build. The bootloader of the ef60 has no verified boot and
+/// reports neither, so the state is always unlocked and unverified. Taking the overridden values
+/// changes the key encryption key and makes the existing keys, the one of /data included,
+/// unreadable (INVALID_KEY_BLOB, enablefilecrypto_failed).
+fn send_boot_info(channel: &Arc<Mutex<LocalTa>>) -> Result<(), HalServiceError> {
+    let mut boot_info = kmr_hal_nonsecure::get_boot_info();
+    boot_info.verified_boot_key = vec![0; 32];
+    boot_info.device_boot_locked = false;
+    boot_info.verified_boot_state = VERIFIED_BOOT_STATE_UNVERIFIED;
+    kmr_hal::send_boot_info(channel.lock().unwrap().deref_mut(), boot_info)
+        .map_err(|e| HalServiceError(format!("Failed to send boot info: {e:?}")))
 }
 
 /// Implementation of the KeyMint TA that runs locally in-process (and which is therefore
