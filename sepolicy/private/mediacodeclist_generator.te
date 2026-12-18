@@ -1,0 +1,5 @@
+# VideoSize::GetAllowedDimensionRange() (frameworks/av/media/libmedia/CodecCapabilitiesUtils.cpp)
+# reads media.resolution.limit.32bit (media_config_prop) in 32-bit builds only (!__LP64__). The
+# platform policy of Android 17's mediacodeclist_generator, which builds the codec capabilities,
+# does not let it read that property: every codec's size range check was denied on ARM32.
+get_prop(mediacodeclist_generator, media_config_prop)

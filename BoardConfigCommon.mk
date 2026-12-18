@@ -83,6 +83,8 @@ WIFI_HIDL_UNIFIED_SUPPLICANT_SERVICE_RC_ENTRY := true
 
 # SELinux
 BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/vendor
+# Platform rules for code paths that only 32-bit builds take
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/private
 
 # Non-A/B device; Android 16 defaults AB_OTA_UPDATER to true
 AB_OTA_UPDATER := false
