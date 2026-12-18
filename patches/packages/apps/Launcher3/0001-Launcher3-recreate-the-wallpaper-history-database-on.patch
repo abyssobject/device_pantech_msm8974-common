@@ -1,0 +1,42 @@
+From 50c7bcdc498a8bf837cdbfc411c7205741ce993f Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 13:12:22 +0900
+Subject: [PATCH] Launcher3: recreate the wallpaper history database on a
+ schema downgrade
+
+AppDatabase ("preferences") only holds the recently used wallpapers. Data
+left by a build whose schema is newer (another ROM's Launcher3 adds
+originalImagePath/cropHints and declares version 2) has no downgrade path:
+Room threw IllegalStateException on every open, QuickstepLauncher crashed in
+onCreate and the device was left without a home screen. Drop and recreate
+the tables on a downgrade; upgrades still require their migrations.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/com/android/launcher3/data/AppDatabase.kt | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/com/android/launcher3/data/AppDatabase.kt b/src/com/android/launcher3/data/AppDatabase.kt
+index 6b1db1c..edd11e2 100644
+--- a/src/com/android/launcher3/data/AppDatabase.kt
++++ b/src/com/android/launcher3/data/AppDatabase.kt
+@@ -31,11 +31,15 @@ abstract class AppDatabase : RoomDatabase() {
+ 
+         @JvmField
+         val INSTANCE = MainThreadInitializedObject { context ->
++            // The database only keeps the history of recently used wallpapers. A newer schema
++            // left by another build (one that added columns and bumped the version) has no
++            // downgrade path: Room threw on every open and the launcher crash-looped, leaving the
++            // device without a home screen. Start the history over instead.
+             Room.databaseBuilder(
+                 context,
+                 AppDatabase::class.java,
+                 "preferences",
+-            ).build()
++            ).fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true).build()
+         }
+ 
+     }
+-- 
+2.34.1
+
