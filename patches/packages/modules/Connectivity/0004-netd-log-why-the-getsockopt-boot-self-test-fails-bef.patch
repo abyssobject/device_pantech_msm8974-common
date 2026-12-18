@@ -1,0 +1,68 @@
+From bb396cb7a363c6bba117d9c30a7da68a03f58a49 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 12:26:47 +0900
+Subject: [PATCH] netd: log why the getsockopt boot self test fails before
+ aborting
+
+getsockoptTest() aborted netd with no hint of what went wrong; on ef60
+(32-bit ARM, Android 17) that made netd1shot restart the phone in a loop
+with nothing in the log to tell EUNATCH (no socket storage) from a hook that
+never ran. Log errno, length and the returned value on each failure; the
+abort itself is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bpf/netd/BpfHandler.cpp | 24 ++++++++++++++++++++----
+ 1 file changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/bpf/netd/BpfHandler.cpp b/bpf/netd/BpfHandler.cpp
+index 9b57548..fd1baff 100644
+--- a/bpf/netd/BpfHandler.cpp
++++ b/bpf/netd/BpfHandler.cpp
+@@ -20,6 +20,8 @@
+ 
+ #include <linux/bpf.h>
+ #include <inttypes.h>
++#include <errno.h>
++#include <string.h>
+ 
+ #include <android-base/result.h>
+ #include <android-base/unique_fd.h>
+@@ -96,16 +98,30 @@ static void getsockoptTest() {
+ 
+     uint64_t reason = 0xDEADC0DEDEADBEEFuLL; // should be overwritten by getsockopt()
+     socklen_t len = sizeof(reason);
+-    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) abort();
+-    if (reason != DROP_REASON_NONE) abort();
++    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) {
++        ALOGE("getsockoptTest: SO_ANDROID_DROP_REASON failed: errno=%d (%s) len=%u", errno,
++              strerror(errno), len);
++        abort();
++    }
++    if (reason != DROP_REASON_NONE) {
++        ALOGE("getsockoptTest: SO_ANDROID_DROP_REASON reason=0x%" PRIx64 " len=%u", reason, len);
++        abort();
++    }
+ 
+     // This option expects an 8 byte buffer. Passing a smaller buffer (7 bytes)
+     // should trigger a size check failure in the eBPF program (netd.c).
+     len = sizeof(reason) - 1;
+     int expected = isAtLeastKernelVersion(6, 1) ? EINVAL : EPERM;
+     errno = 0;
+-    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) == 0) abort();
+-    if (errno != expected) abort();
++    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) == 0) {
++        ALOGE("getsockoptTest: SO_ANDROID_DROP_REASON with a 7 byte buffer succeeded");
++        abort();
++    }
++    if (errno != expected) {
++        ALOGE("getsockoptTest: 7 byte buffer: errno=%d (%s), expected %d", errno, strerror(errno),
++              expected);
++        abort();
++    }
+ }
+ 
+ static Result<void> initPrograms(const char* cg2_path) {
+-- 
+2.34.1
+
