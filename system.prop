@@ -3,7 +3,6 @@
 dalvik.vm.dex2oat-threads=4
 dalvik.vm.image-dex2oat-threads=4
 dalvik.vm.systemuicompilerfilter=speed
-# SystemUI / Material 3 Expressive on Adreno 330: keep the expressive motion,
-# but skip the window/notification-shade blur (expensive full-screen passes on a3xx). The other two
-# blur properties come from vendor/lineage/config/lunaris.mk (TARGET_ENABLE_BLUR := false).
-ro.launcher.blur.appLaunch=0
+# Window and notification shade blur (expensive full-screen passes on the Adreno 330): off through
+# TARGET_ENABLE_BLUR := false (lineage_ef60.mk), which vendor/rising/config/properties.mk turns into
+# ro.custom.blur.enable, persist.sysui.disableBlur and ro.surface_flinger.supports_background_blur.
