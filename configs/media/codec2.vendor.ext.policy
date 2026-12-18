@@ -19,3 +19,9 @@ ugetrlimit: 1
 # kernel version (uname) and labels the memfd (fsetxattr security.selinux)
 uname: 1
 fsetxattr: 1
+# crash dumps: the service runs with no_new_privs, so a crash is dumped in-process by the bionic
+# fallback handler, which also needs these (system/core/debuggerd crash_dump.arm.policy). Without
+# them the dumper itself was killed by seccomp (SIGSYS at getppid) and no tombstone was written.
+getppid: 1
+recvfrom: 1
+setsockopt: 1
