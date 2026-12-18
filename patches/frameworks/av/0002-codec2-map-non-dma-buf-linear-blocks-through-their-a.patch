@@ -1,0 +1,51 @@
+From a4ec44fb45eec51093205059c2d9190cd6d20511 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 19:52:34 +0900
+Subject: [PATCH] codec2: map non-dma-buf linear blocks through their
+ allocation
+
+_C2Block1DImpl::mapReadView() and mapWriteView() sent every allocation to
+C2DmaBufAllocator::Map() unless ION is in use. That refuses anything but a
+dma-buf handle with C2_BAD_VALUE, so a linear block of C2AllocatorBlob (a
+gralloc BLOB buffer, the vendor default linear allocator) could not be
+mapped through a C2ConstLinearBlock: the V4L2 H.264 encoder could not read
+its first output block ("Failed to extract CSD (map 22, 0 of 98133
+bytes)") and screenrecord failed with err=-38. C2LinearBlock::map() was
+not affected, it calls the allocation's own map().
+
+Take the dma-buf path only for dma-buf handles.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ media/codec2/vndk/C2Buffer.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/media/codec2/vndk/C2Buffer.cpp b/media/codec2/vndk/C2Buffer.cpp
+index b22119f..5aee815 100644
+--- a/media/codec2/vndk/C2Buffer.cpp
++++ b/media/codec2/vndk/C2Buffer.cpp
+@@ -1253,7 +1253,10 @@ C2Acquirable<C2ReadView> _C2Block1DImpl::mapReadView(
+     void *base = nullptr;
+     c2_status_t error = C2_OK;
+     C2MemoryUsage usage{C2MemoryUsage::CPU_READ, 0};
+-    if (android::C2HandleIon::IsUsed()) {
++    // Only dma-buf allocations go through C2DmaBufAllocator::Map; a linear block of another
++    // allocator (C2AllocatorBlob: a gralloc BLOB buffer) maps itself.
++    if (mAllocation && (android::C2HandleIon::IsUsed() ||
++            !android::C2DmaBufAllocator::CheckHandle(mAllocation->handle()))) {
+         error = mAllocation->map(
+                 offset, len, usage, nullptr, &base);
+     } else {
+@@ -1282,7 +1285,8 @@ C2Acquirable<C2WriteView> _C2Block1DImpl::mapWriteView(
+     void *base = nullptr;
+     c2_status_t error = C2_OK;
+     C2MemoryUsage usage{C2MemoryUsage::CPU_READ, C2MemoryUsage::CPU_WRITE};
+-    if (android::C2HandleIon::IsUsed()) {
++    if (mAllocation && (android::C2HandleIon::IsUsed() ||
++            !android::C2DmaBufAllocator::CheckHandle(mAllocation->handle()))) {
+         error = mAllocation->map(
+                 offset, len, usage, nullptr, &base);
+     } else {
+-- 
+2.34.1
+
