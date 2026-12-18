@@ -2,7 +2,3 @@
 # Dalvik (2 GB RAM)
 dalvik.vm.dex2oat-threads=4
 dalvik.vm.image-dex2oat-threads=4
-dalvik.vm.systemuicompilerfilter=speed
-# Window and notification shade blur (expensive full-screen passes on the Adreno 330): off through
-# TARGET_ENABLE_BLUR := false (lineage_ef60.mk), which vendor/rising/config/properties.mk turns into
-# ro.custom.blur.enable, persist.sysui.disableBlur and ro.surface_flinger.supports_background_blur.

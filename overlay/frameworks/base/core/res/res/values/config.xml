@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pantech MSM8974 framework overlay (mainline Linux 7.x) -->
 <resources>
-    <!-- no full-screen blur passes on the Adreno 330 -->
-    <bool name="config_enableBackgroundBlurs">false</bool>
-
     <!-- Doze / suspend -->
     <bool name="config_enableAutoPowerModes">true</bool>
     <bool name="config_suspendWhenScreenOffDueToProximity">true</bool>
