@@ -1,0 +1,58 @@
+From d5a5d3b83ee82fc191664ba8b70edf653e132e27 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Fri, 18 Dec 2026 16:26:03 +0900
+Subject: [PATCH] EncodeComponent, FormatConverter: take RGBA_8888 blocks
+ mapped as TYPE_RGBA
+
+The Codec2 gralloc mapping describes an RGBA_8888 buffer as TYPE_RGBA, a
+fourth plane for the alpha byte (RGBX_8888 stays TYPE_RGB). Both places
+that read the layout of an input block only knew TYPE_RGB: screenrecord,
+whose virtual display queues RGBA_8888 to the encoder's input surface,
+failed at the first frame ("Unknown layout type: 259", "Failed to get
+input block's layout", Encoder failed err=-38).
+
+The memory is the same single interleaved plane: handle TYPE_RGBA as
+TYPE_RGB, the ABGR -> NV12 conversion does the rest.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I16928e850cd823c3f2762c94821fd71cd3251ad1
+---
+ common/FormatConverter.cpp     | 6 +++++-
+ components/EncodeComponent.cpp | 3 +++
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/common/FormatConverter.cpp b/common/FormatConverter.cpp
+index 234c4e4..256861f 100644
+--- a/common/FormatConverter.cpp
++++ b/common/FormatConverter.cpp
+@@ -202,8 +202,12 @@ c2_status_t FormatConverter::convertBlock(uint64_t frameIndex,
+                                   ? VideoPixelFormat::NV12
+                                   : VideoPixelFormat::NV21;
+         }
+-    } else if (inputLayout.type == C2PlanarLayout::TYPE_RGB) {
++    } else if (inputLayout.type == C2PlanarLayout::TYPE_RGB ||
++               inputLayout.type == C2PlanarLayout::TYPE_RGBA) {
++        // RGBX_8888 / RGBA_8888 (TYPE_RGBA only adds the alpha byte as a fourth plane): one
++        // interleaved plane, R G B X/A in memory, libyuv's ABGR.
+         inputFormat = VideoPixelFormat::ABGR;
++        inputLayout.type = C2PlanarLayout::TYPE_RGB;
+     } else if (static_cast<uint32_t>(inputLayout.type) == 0u) {
+         // The above layout() cannot fill layout information and sets it to 0 instead if the input
+         // format is IMPLEMENTATION_DEFINED and its backed format is RGB. We fill the layout by
+diff --git a/components/EncodeComponent.cpp b/components/EncodeComponent.cpp
+index 65de283..d1ff3e3 100644
+--- a/components/EncodeComponent.cpp
++++ b/components/EncodeComponent.cpp
+@@ -123,6 +123,9 @@ std::optional<std::vector<VideoFramePlane>> getVideoFrameLayout(const C2ConstGra
+         }
+         break;
+     }
++    // RGBA_8888 is mapped as TYPE_RGBA (C2AllocatorGralloc, a fourth plane for the alpha byte),
++    // RGBX_8888 as TYPE_RGB: the same single interleaved plane of 4 bytes per pixel.
++    case C2PlanarLayout::TYPE_RGBA:
+     case C2PlanarLayout::TYPE_RGB: {
+         offsets[C2PlanarLayout::PLANE_R] = layout.planes[C2PlanarLayout::PLANE_R].offset;
+         strides[C2PlanarLayout::PLANE_R] =
+-- 
+2.34.1
+
