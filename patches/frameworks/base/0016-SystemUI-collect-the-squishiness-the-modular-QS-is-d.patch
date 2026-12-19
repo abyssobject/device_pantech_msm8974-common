@@ -1,0 +1,76 @@
+From b130f5c0b79e043b5e624647cdddb2d91080474b Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sun, 20 Dec 2026 00:40:35 +0900
+Subject: [PATCH] SystemUI: collect the squishiness the modular QS is drawn
+ with
+
+The entrance motion of the tiles reads the squishiness while drawing,
+straight from the value of a StateFlow. Compose doesn't see such a read
+and draws the tiles again only if something else of them changes. When
+the shade opens in few frames, as the first time after waking up ef60,
+the last step is missed: the panel is expanded, the squishiness is 1 and
+the tiles stay at 10% of their entrance, nearly invisible.
+
+Collect the flow as state.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../systemui/qs/panels/ui/compose/AxQsMixedGrid.kt | 14 +++++++++-----
+ 1 file changed, 9 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/AxQsMixedGrid.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/AxQsMixedGrid.kt
+index 2af510d5b..da213f7ab 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/AxQsMixedGrid.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/AxQsMixedGrid.kt
+@@ -340,6 +340,11 @@ internal fun ContentScope.AxQsMixedGrid(
+             )
+         }
+     }
++    // Collected as state: the motion is read while drawing, a StateFlow's value would not redraw the
++    // tiles when it changes and they stay at an earlier step of the expansion.
++    val squishiness by
++        viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness
++            .collectAsStateWithLifecycle()
+     val buildControlContent: (Dp?, Dp?) -> (@Composable (AxQsGridItem<AxQsGridValue>) -> Unit) =
+         { cellW, cellH ->
+             { item ->
+@@ -421,7 +426,7 @@ internal fun ContentScope.AxQsMixedGrid(
+                         sliderStyle =
+                             axQsViewModel.sliderStyle(layout, value.control),
+                         entranceProgress = {
+-                            viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness.value
++                            squishiness
+                         },
+                         modifier = Modifier.fillMaxSize(),
+                     )
+@@ -463,7 +468,7 @@ internal fun ContentScope.AxQsMixedGrid(
+                         sliderStyle =
+                             axQsViewModel.sliderStyle(layout, value.control),
+                         entranceProgress = {
+-                            viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness.value
++                            squishiness
+                         },
+                         modifier = Modifier.fillMaxSize(),
+                     )
+@@ -507,8 +512,7 @@ internal fun ContentScope.AxQsMixedGrid(
+                     when {
+                         axQsViewModel.panelMode == AxQsPanelMode.SEPARATE &&
+                             !viewModel.isInSplitShade -> viewModel.panelExpansionFraction
+-                        qqs || sharedLayout || splitShade ->
+-                            viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness.value
++                        qqs || sharedLayout || splitShade -> squishiness
+                         else ->
+                             minOf(viewModel.panelExpansionFraction, viewModel.expansionState.progress)
+                     }
+@@ -546,7 +550,7 @@ internal fun ContentScope.AxQsMixedGrid(
+                     !viewModel.isInSplitShade &&
+                     viewModel.statusBarState == StatusBarState.SHADE
+                 ) viewModel.panelExpansionFraction
+-                else viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness.value
++                else squishiness
+             },
+             swipeProgress = panelSwipeProgress,
+             swipeFromQs = panelSwipeFromQs,
+-- 
+2.34.1
+

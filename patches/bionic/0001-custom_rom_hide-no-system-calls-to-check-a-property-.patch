@@ -1,0 +1,121 @@
+From e611bc3b1910beeb46f018032efa03ec54f6ecee Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sun, 20 Dec 2026 00:41:37 +0900
+Subject: [PATCH] custom_rom_hide: no system calls to check a property nothing
+ hides
+
+__system_property_serial() is how callers see that a property they cached
+is still the same. libcutils and the platform's tracing ask it at every
+trace point. With the hiding of custom ROM properties each of them does
+three getuid() calls and some forty string compares in an app: 5% of the
+CPU time of SystemUI's main thread on ef60 while the shade opens.
+
+Return at once for names that can't be hidden or overridden, once it is
+settled that the process is not DroidGuard. The results are the same.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libc/bionic/custom_rom_hide.cpp     | 39 +++++++++++++++++++++++------
+ libc/bionic/custom_rom_hide.h       |  1 +
+ libc/bionic/system_property_api.cpp |  3 ++-
+ 3 files changed, 35 insertions(+), 8 deletions(-)
+
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index 2616516..ec2be2c 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -403,24 +403,30 @@ static bool compute_droidguard(bool* resolved) {
+     return strcmp(cmdline, DROIDGUARD_PROCESS_NAME) == 0;
+ }
+ 
+-static bool is_droidguard_process() {
+-    static _Atomic(pid_t) cached_pid = -1;
+-    static _Atomic(bool) cached_value = false;
++static _Atomic(pid_t) g_droidguard_cached_pid = -1;
++static _Atomic(bool) g_droidguard_cached_value = false;
+ 
++static bool is_droidguard_process() {
+     pid_t cur = getpid();
+-    if (atomic_load_explicit(&cached_pid, memory_order_acquire) == cur) {
+-        return atomic_load_explicit(&cached_value, memory_order_acquire);
++    if (atomic_load_explicit(&g_droidguard_cached_pid, memory_order_acquire) == cur) {
++        return atomic_load_explicit(&g_droidguard_cached_value, memory_order_acquire);
+     }
+ 
+     bool resolved = false;
+     bool result = compute_droidguard(&resolved);
+     if (resolved) {
+-        atomic_store_explicit(&cached_value, result, memory_order_release);
+-        atomic_store_explicit(&cached_pid, cur, memory_order_release);
++        atomic_store_explicit(&g_droidguard_cached_value, result, memory_order_release);
++        atomic_store_explicit(&g_droidguard_cached_pid, cur, memory_order_release);
+     }
+     return result;
+ }
+ 
++// True once is_droidguard_process() has settled on "no" for this process.
++static bool is_known_not_droidguard() {
++    return atomic_load_explicit(&g_droidguard_cached_pid, memory_order_acquire) == getpid() &&
++           !atomic_load_explicit(&g_droidguard_cached_value, memory_order_acquire);
++}
++
+ static const char* path_basename(const char* path) {
+     const char* slash = strrchr(path, '/');
+     return slash ? slash + 1 : path;
+@@ -1416,6 +1422,25 @@ bool custom_rom_hide_should_hide_prop(const char* name) {
+     return false;
+ }
+ 
++// Whether neither custom_rom_hide_should_hide_prop() nor custom_rom_hide_get_prop_override() can
++// apply to this property in this process. Cheap, no system call: __system_property_serial() asks
++// it for every check of a cached property, and each trace point of an app is one.
++// False only means that the two have to be asked.
++bool custom_rom_hide_is_untouched_prop(const char* name) {
++    // The PIF config can override any name in DroidGuard.
++    if (!is_known_not_droidguard()) return false;
++    // Prefixes of all the names in kSpoofedEmptyProps, kSpoofedValueProps and of the staging
++    // props. The other tables only apply to DroidGuard.
++    static const PrefixEntry kTouchedPrefixes[] = {
++        PE("ro."), PE("init.svc"), PE("service.adb."), PE("vendor.boot."),
++        PE(PIF_STAGING_PROP_PREFIX),
++    };
++    for (const PrefixEntry& e : kTouchedPrefixes) {
++        if (strncmp(name, e.str, e.len) == 0) return false;
++    }
++    return true;
++}
++
+ const char* custom_rom_hide_get_prop_override(const char* name, char* buffer) {
+     if (!name || reinterpret_cast<uintptr_t>(name) < 0x1000000) return nullptr;
+     if (!is_app_process()) return nullptr;
+diff --git a/libc/bionic/custom_rom_hide.h b/libc/bionic/custom_rom_hide.h
+index 66ba117..a159a85 100644
+--- a/libc/bionic/custom_rom_hide.h
++++ b/libc/bionic/custom_rom_hide.h
+@@ -50,6 +50,7 @@ int custom_rom_hide_filter_sepolicy(const char* path);
+ 
+ bool custom_rom_hide_should_spoof_prop(const char* name, char* value);
+ bool custom_rom_hide_should_hide_prop(const char* name);
++bool custom_rom_hide_is_untouched_prop(const char* name);
+ // buffer must hold PROP_VALUE_MAX bytes; a dynamic result remains valid while buffer lives.
+ const char* custom_rom_hide_get_prop_override(const char* name, char* buffer);
+ 
+diff --git a/libc/bionic/system_property_api.cpp b/libc/bionic/system_property_api.cpp
+index 87c9b4c..5e2ea9f 100644
+--- a/libc/bionic/system_property_api.cpp
++++ b/libc/bionic/system_property_api.cpp
+@@ -164,9 +164,10 @@ uint32_t __system_property_serial(const prop_info* pi) {
+   if (!pi) return 0;
+   uint32_t real_serial = atomic_load_explicit(&pi->serial, memory_order_acquire);
+ 
++  const char* name = pi->name;
++  if (custom_rom_hide_is_untouched_prop(name)) return real_serial;
+   if (!custom_rom_hide_is_app_process()) return real_serial;
+ 
+-  const char* name = pi->name;
+   bool is_ro = (strncmp(name, "ro.", 3) == 0);
+ 
+   if (custom_rom_hide_should_hide_prop(name)) {
+-- 
+2.34.1
+
