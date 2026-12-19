@@ -1,0 +1,49 @@
+From 8f98934df55fea65370277601930ff5ca76a17f3 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 14:35:29 +0900
+Subject: [PATCH] am: handle the death of a process that is bound but not
+ active yet
+
+When attachApplicationLocked() throws after linkToDeath(), the process dies
+while its record has no thread. appDiedLocked() ignored that death, the only
+notification there is. The start timeout then put the process that was long
+gone into the dying process list, where nothing removed it: every start of
+the app waited 10 s for its death and was cancelled, until the next reboot.
+
+Seen with a GMS that is installed as a normal app: attaching is refused with
+a SecurityException (FLAG_SINGLE_USER without INTERACT_ACROSS_USERS), and
+from then on each app that uses a provider of GMS blocked for 10 s per call.
+YouTube Music needed 22 s to show its first frame.
+
+Clean up the failed start when the death is reported.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../com/android/server/am/ActivityManagerService.java | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
+index 1d7037c84..4a7ddb73a 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerService.java
++++ b/services/core/java/com/android/server/am/ActivityManagerService.java
+@@ -4200,6 +4200,17 @@ public class ActivityManagerService extends IActivityManager.Stub
+ 
+             EventLogTags.writeAmProcDied(app.userId, app.getPid(), app.processName,
+                     setAdj, setProcState);
++        } else if (fromBinderDied && app.getThread() == null) {
++            // It died after we linked to its death but before it became active, e.g. because
++            // attachApplicationLocked() threw. This is the only death notification we will get:
++            // if we ignored it, the start timeout would later put the process that is already gone
++            // into the dying process list, where nothing removes it anymore, and every start of
++            // this app would wait for its death until the next reboot. Clean up the failed start
++            // now; without the death recipient it won't be tracked as a dying process.
++            traceBinderDiedEvent(app.processName, app.info.uid, pid);
++            app.unlinkDeathRecipient();
++            mHandler.removeMessages(PROC_START_TIMEOUT_MSG, app);
++            handleProcessStartOrKillTimeoutLocked(app, /* isKillTimeout */ false);
+         } else if (DEBUG_PROCESSES) {
+             Slog.d(TAG_PROCESSES, "Received spurious death notification for thread "
+                     + thread.asBinder());
+-- 
+2.34.1
+

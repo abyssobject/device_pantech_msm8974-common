@@ -1,0 +1,32 @@
+From 535fe7a31c576cd17b77f322c4bf63700fe3723b Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 14:35:29 +0900
+Subject: [PATCH] all apps: do not clip the search hint of tall fonts
+
+The content box of the search field is 28dp high (52dp minus the padding). A
+line of Noto Sans CJK with font padding is taller, so the EditText scrolled
+and the top of the Korean hint was cut off. The text is centered vertically
+anyway, so use the whole height of the field.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ res/layout/search_container_all_apps.xml | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/res/layout/search_container_all_apps.xml b/res/layout/search_container_all_apps.xml
+index 670ae05..df6983f 100644
+--- a/res/layout/search_container_all_apps.xml
++++ b/res/layout/search_container_all_apps.xml
+@@ -29,7 +29,8 @@
+     android:importantForAutofill="no"
+     android:inputType="text|textNoSuggestions|textCapWords"
+     android:maxLines="1"
+-    android:paddingVertical="12dp"
++    android:includeFontPadding="false"
++    android:paddingVertical="0dp"
+     android:paddingStart="20dp"
+     android:paddingEnd="12dp"
+     android:layout_marginStart="12dp"
+-- 
+2.34.1
+
