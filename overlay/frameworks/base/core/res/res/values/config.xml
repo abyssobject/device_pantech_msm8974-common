@@ -26,4 +26,8 @@
         <item>LONGTERM_PSDS_SERVER_2=https://xtrapath5.izatcloud.net/xtra2.bin</item>
         <item>LONGTERM_PSDS_SERVER_3=https://xtrapath6.izatcloud.net/xtra2.bin</item>
     </string-array>
+
+    <!-- Keep the SHA-256 of the installed APKs for the daily network watchlist report. Without it
+         the first boot of every day reads and hashes all of them again, 80 s on MSM8974. -->
+    <bool name="config_watchlistUseFileHashesCache">true</bool>
 </resources>

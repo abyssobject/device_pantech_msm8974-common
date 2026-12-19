@@ -1,0 +1,167 @@
+From 5bf74502e50a6c7239213101d20be303d7a775f9 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sun, 20 Dec 2026 00:27:14 +0900
+Subject: [PATCH] audio: check monitored permissions only for apps requesting
+ them
+
+AudioServerPermissionProvider asks for each of its permissions and each
+uid whether it is granted, every time a package or permission change
+invalidates the package info cache. That happens constantly while
+booting: on ef60 the audioserver_lifecycle thread burns 29 s of CPU
+after a boot, the largest consumer of system_server.
+
+An app can't hold a permission which none of its packages requests. Take
+the requesting app-ids from one package snapshot and skip the check for
+the others. System uids are still all checked, so is everybody if no
+supplier is given.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../audio/AudioServerPermissionProvider.java  | 32 +++++++++++++++++--
+ .../android/server/audio/AudioService.java    | 27 +++++++++++++++-
+ 2 files changed, 55 insertions(+), 4 deletions(-)
+
+diff --git a/services/core/java/com/android/server/audio/AudioServerPermissionProvider.java b/services/core/java/com/android/server/audio/AudioServerPermissionProvider.java
+index 22a0967dd..f3ff24641 100644
+--- a/services/core/java/com/android/server/audio/AudioServerPermissionProvider.java
++++ b/services/core/java/com/android/server/audio/AudioServerPermissionProvider.java
+@@ -55,6 +55,7 @@ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
++import java.util.Set;
+ import java.util.function.BiPredicate;
+ import java.util.function.Supplier;
+ 
+@@ -102,6 +103,7 @@ public class AudioServerPermissionProvider {
+     private final Object mLock = new Object();
+     private final Supplier<int[]> mUserIdSupplier;
+     private final BiPredicate<Integer, String> mPermissionPredicate;
++    private final @Nullable Supplier<Set<Integer>[]> mRequestingAppIdsSupplier;
+ 
+     @GuardedBy("mLock")
+     private INativePermissionController mDest;
+@@ -129,11 +131,25 @@ public class AudioServerPermissionProvider {
+             Map<Integer, Map<String, PackageState>> packageMap,
+             BiPredicate<Integer, String> permissionPredicate,
+             Supplier<int[]> userIdSupplier) {
++        this(packageMap, permissionPredicate, userIdSupplier, null);
++    }
++
++    /**
++     * @param requestingAppIdsSupplier - Return, for each of MONITORED_PERMS, the app-ids of which a
++     * package requests the permission. A package can only hold what it requests, so app uids which
++     * aren't in there don't need the much more expensive permissionPredicate. Null to check all.
++     */
++    public AudioServerPermissionProvider(
++            Map<Integer, Map<String, PackageState>> packageMap,
++            BiPredicate<Integer, String> permissionPredicate,
++            Supplier<int[]> userIdSupplier,
++            @Nullable Supplier<Set<Integer>[]> requestingAppIdsSupplier) {
+         for (int i = 0; i < PermissionEnum.ENUM_SIZE; i++) {
+             Objects.requireNonNull(MONITORED_PERMS[i]);
+         }
+         mUserIdSupplier = userIdSupplier;
+         mPermissionPredicate = permissionPredicate;
++        mRequestingAppIdsSupplier = requestingAppIdsSupplier;
+         // Initialize the package state
+         mPackageMap = packageMap;
+         IntArray sysUids = new IntArray();
+@@ -164,10 +180,11 @@ public class AudioServerPermissionProvider {
+         synchronized (mLock) {
+             mDest = pc;
+             resetNativePackageState();
++            final var requestingAppIds = mIsUpdateDeferred ? getRequestingAppIds() : null;
+             try {
+                 for (byte i = 0; i < PermissionEnum.ENUM_SIZE; i++) {
+                     if (mIsUpdateDeferred) {
+-                        mPermMap[i] = getUidsHoldingPerm(i);
++                        mPermMap[i] = getUidsHoldingPerm(i, requestingAppIds);
+                     }
+                     mDest.populatePermissionState(i, mPermMap[i]);
+                 }
+@@ -239,8 +256,9 @@ public class AudioServerPermissionProvider {
+             }
+             Trace.traceBegin(Trace.TRACE_TAG_SYSTEM_SERVER, "audioserver_permission_update");
+             try {
++                final var requestingAppIds = getRequestingAppIds();
+                 for (byte i = 0; i < PermissionEnum.ENUM_SIZE; i++) {
+-                    var newPerms = getUidsHoldingPerm(i);
++                    var newPerms = getUidsHoldingPerm(i, requestingAppIds);
+                     if (!Arrays.equals(newPerms, mPermMap[i])) {
+                         mPermMap[i] = newPerms;
+                         mDest.populatePermissionState(i, newPerms);
+@@ -418,9 +436,13 @@ public class AudioServerPermissionProvider {
+         return Arrays.binarySearch(perms, uid) >= 0;
+     }
+ 
++    private @Nullable Set<Integer>[] getRequestingAppIds() {
++        return mRequestingAppIdsSupplier != null ? mRequestingAppIdsSupplier.get() : null;
++    }
++
+     @GuardedBy("mLock")
+     /** Return all uids (not app-ids) which currently hold a given permission. Not app-op aware */
+-    private int[] getUidsHoldingPerm(int perm) {
++    private int[] getUidsHoldingPerm(int perm, @Nullable Set<Integer>[] requestingAppIds) {
+         if (perm == PermissionEnum.SCHEDULE_EXACT_ALARM) {
+             return mPermMap[perm];
+         }
+@@ -440,6 +462,10 @@ public class AudioServerPermissionProvider {
+         for (int userId : mUserIdSupplier.get()) {
+             for (int i = 0; i < appIds.size(); i++) {
+                 int appId = appIds.get(i);
++                if (requestingAppIds != null && appId >= Process.FIRST_APPLICATION_UID
++                        && !requestingAppIds[perm].contains(appId)) {
++                    continue;
++                }
+                 int uid = UserHandle.getUid(userId, appId);
+                 if (mPermissionPredicate.test(uid, MONITORED_PERMS[perm])) {
+                     acc.add(uid);
+diff --git a/services/core/java/com/android/server/audio/AudioService.java b/services/core/java/com/android/server/audio/AudioService.java
+index 7fd76b979..ad44e1ef3 100644
+--- a/services/core/java/com/android/server/audio/AudioService.java
++++ b/services/core/java/com/android/server/audio/AudioService.java
+@@ -14928,6 +14928,30 @@ public class AudioService extends IAudioService.Stub
+                                 /* downstream collector */ reducer));
+     }
+ 
++    /** For each of the permissions audioserver monitors, the app-ids with a package requesting it */
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    private static Set<Integer>[] getAppIdsRequestingMonitoredPerms() {
++        final String[] perms = AudioServerPermissionProvider.MONITORED_PERMS;
++        final Set<Integer>[] result = new Set[perms.length];
++        for (int i = 0; i < perms.length; i++) {
++            result[i] = new HashSet<>();
++        }
++        try (var snapshot = LocalManagerRegistry.getManager(PackageManagerLocal.class)
++                .withUnfilteredSnapshot()) {
++            for (PackageState p : snapshot.getPackageStates().values()) {
++                final var pkg = p.getAndroidPackage();
++                if (pkg == null) continue;
++                final Set<String> requested = pkg.getRequestedPermissions();
++                for (int i = 0; i < perms.length; i++) {
++                    if (requested.contains(perms[i])) {
++                        result[i].add(p.getAppId());
++                    }
++                }
++            }
++        }
++        return result;
++    }
++
+     private static AudioServerPermissionProvider initializeAudioServerPermissionProvider(
+             Context context, AudioPolicyFacade audioPolicy, Executor audioserverExecutor) {
+         Map<Integer, Map<String, UidPackageState.PackageState>> packageStates = null;
+@@ -14944,7 +14968,8 @@ public class AudioService extends IAudioService.Stub
+                 (Integer uid, String perm) -> ActivityManager.checkComponentPermission(perm, uid,
+                         /* owningUid = */ -1, /* exported */true)
+                     == PackageManager.PERMISSION_GRANTED,
+-                () -> umi.getUserIds()
++                () -> umi.getUserIds(),
++                AudioService::getAppIdsRequestingMonitoredPerms
+                 );
+         audioPolicy.registerOnStartTask(() -> {
+             provider.onServiceStart(audioPolicy.getPermissionController());
+-- 
+2.34.1
+
