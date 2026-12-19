@@ -1,0 +1,37 @@
+From 32d465527e56994dc756330d91d49fdb90bfe499 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 09:54:04 +0900
+Subject: [PATCH] LineageParts: keep the button backlight control with the
+ navbar on
+
+Turning the on-screen navigation bar on greyed out Buttons > Backlight,
+"force it to off if enabling". Nothing turns the light off:
+PowerManagerService lights the buttons with button_brightness whatever
+the navigation bar does. The keys kept lighting up on every touch with
+no way to dim them or turn them off. Keep the control available.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/org/lineageos/lineageparts/input/ButtonSettings.java | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+index 47b6daf..71c4f19 100644
+--- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
++++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+@@ -693,10 +693,9 @@ public class ButtonSettings extends SettingsPreferenceFragment
+         final ButtonBacklightBrightness backlight =
+                 (ButtonBacklightBrightness) prefScreen.findPreference(KEY_BUTTON_BACKLIGHT);
+ 
+-        /* Toggle backlight control depending on navbar state, force it to
+-           off if enabling */
++        /* The button light does not depend on the navbar state: it is lit with the
++           navbar on as well, so keep its control available */
+         if (backlight != null) {
+-            backlight.setEnabled(!navbarEnabled);
+             backlight.updateSummary();
+         }
+ 
+-- 
+2.34.1
+
