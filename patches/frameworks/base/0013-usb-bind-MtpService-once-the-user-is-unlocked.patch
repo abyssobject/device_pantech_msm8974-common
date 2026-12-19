@@ -1,0 +1,33 @@
+From 771b9cb04f13432f6b090e4419423df4f33d5a3c Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 19:04:44 +0900
+Subject: [PATCH 13/13] usb: bind MtpService once the user is unlocked
+
+The bind fails while the user is locked and was not repeated, so the
+process got frozen and the host could not list any file.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../usb/java/com/android/server/usb/UsbDeviceManager.java   | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+index 7e719dffb..603216541 100644
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -1733,6 +1733,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                 }
+                 case MSG_USER_UNLOCKED_AFTER_BOOT: {
+                     if (DEBUG) Slog.d(TAG, "MSG_USER_UNLOCKED_AFTER_BOOT");
++                    // MtpService cannot be bound before the user is unlocked. When MTP or PTP was
++                    // already configured by then, the bind failed, and without it the process is
++                    // frozen later and the host gets no answer any more.
++                    if (!mIsMtpServiceBound) {
++                        updateMtpFunction();
++                    }
+                     if (mUserUnlockedAfterBoot) {
+                         break;
+                     }
+-- 
+2.34.1
+
