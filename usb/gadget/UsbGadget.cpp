@@ -308,9 +308,11 @@ ScopedAStatus UsbGadget::setCurrentUsbFunctions(int64_t functions,
         // configuration - and with it a working adb connection - untouched.
         LOG(WARNING) << "unsupported functions requested, configuration unchanged";
         status = Status::CONFIGURATION_NOT_SUPPORTED;
-    } else if (functions == readBoundFunctions() && functions != 0) {
-        // Already bound like that (e.g. "adb" set up by init before the framework started):
-        // do not drop the connection for nothing.
+    } else if (functions == readBoundFunctions() && functions == GadgetFunction::ADB) {
+        // Already bound like that ("adb" set up here before the framework started): do not drop
+        // the connection for nothing. Only adb: without adb the framework's charging-only state
+        // is MTP on the wire too, and a host that asked while MtpService was not running has
+        // given up on the device; it has to see a new one when the framework turns MTP on.
         mCurrentFunctions = functions;
         mWanted = functions;
         mApplied = true;

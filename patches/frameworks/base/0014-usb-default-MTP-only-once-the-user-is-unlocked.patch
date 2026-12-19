@@ -1,0 +1,155 @@
+From f6be5f84996b3ce45699a1308b01137f15e95df0 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 21:03:55 +0900
+Subject: [PATCH] usb: default MTP only once the user is unlocked
+
+The boot is completed before the user is unlocked. With MTP as the default
+USB configuration it was offered to the host at that moment, although
+MtpService can only run for an unlocked user (32 s later on a slow first
+boot). The host's OpenSession was not answered, its driver gave up after
+30 s and the phone was not listed until it was plugged in again.
+
+Set MTP/PTP from the screen-unlocked functions when the user has been
+unlocked. This also replaces the second bind of MtpService.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../android/server/usb/UsbDeviceManager.java  | 54 +++++++++++++++----
+ .../com/android/server/usb/UsbService.java    | 12 +++++
+ 2 files changed, 56 insertions(+), 10 deletions(-)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+index 603216541..9114ed46d 100644
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -219,6 +219,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+     private static final int MSG_UPDATE_USB_SPEED = 22;
+     private static final int MSG_UPDATE_HAL_VERSION = 23;
+     private static final int MSG_USER_UNLOCKED_AFTER_BOOT = 24;
++    private static final int MSG_USER_UNLOCKED = 25;
+     private static final long FUNCTION_CTRL = 1 << 8;
+ 
+     // Delay for debouncing USB disconnects.
+@@ -414,6 +415,11 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+         onKeyguardStateChanged(false);
+     }
+ 
++    /** Called when a user is completely unlocked: the services of the user can run now. */
++    public void onUserUnlocked(int userHandle) {
++        mHandler.obtainMessage(MSG_USER_UNLOCKED, userHandle, 0).sendToTarget();
++    }
++
+     public UsbDeviceManager(Context context, UsbAlsaManager alsaManager,
+             UsbSettingsManager settingsManager, UsbPermissionManager permissionManager) {
+         mContext = context;
+@@ -1420,8 +1426,24 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+             mIsMtpServiceBound = false;
+         }
+ 
+-        private void setScreenUnlockedFunctions(int operationId) {
+-            setEnabledFunctions(mScreenUnlockedFunctions, false, operationId);
++        protected void setScreenUnlockedFunctions(int operationId) {
++            setEnabledFunctions(getUsableScreenUnlockedFunctions(), false, operationId);
++        }
++
++        /**
++         * MTP and PTP are answered by MtpService, which can only run once the user is unlocked.
++         * Offered earlier (the boot is completed before the user is unlocked), the host opens a
++         * session nobody answers, gives up after its timeout and does not show the device until
++         * it is plugged in again. MSG_USER_UNLOCKED sets them when the service can run.
++         */
++        private long getUsableScreenUnlockedFunctions() {
++            final long mtpOrPtp = UsbManager.FUNCTION_MTP | UsbManager.FUNCTION_PTP;
++            if ((mScreenUnlockedFunctions & mtpOrPtp) != 0
++                    && !mContext.getSystemService(UserManager.class)
++                            .isUserUnlocked(mCurrentUser)) {
++                return UsbManager.FUNCTION_NONE;
++            }
++            return mScreenUnlockedFunctions;
+         }
+ 
+         private static class AdbTransport extends IAdbTransport.Stub {
+@@ -1731,14 +1753,26 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     mSendStringCount = mSendStringCount + 1;
+                     break;
+                 }
+-                case MSG_USER_UNLOCKED_AFTER_BOOT: {
+-                    if (DEBUG) Slog.d(TAG, "MSG_USER_UNLOCKED_AFTER_BOOT");
+-                    // MtpService cannot be bound before the user is unlocked. When MTP or PTP was
+-                    // already configured by then, the bind failed, and without it the process is
+-                    // frozen later and the host gets no answer any more.
+-                    if (!mIsMtpServiceBound) {
++                case MSG_USER_UNLOCKED: {
++                    if (DEBUG) Slog.d(TAG, "MSG_USER_UNLOCKED " + msg.arg1);
++                    if (msg.arg1 != mCurrentUser) {
++                        break;
++                    }
++                    if (mBootCompleted && !mScreenLocked
++                            && mScreenUnlockedFunctions != UsbManager.FUNCTION_NONE
++                            && mCurrentFunctions == UsbManager.FUNCTION_NONE) {
++                        // Held back by getUsableScreenUnlockedFunctions() until now.
++                        operationId = sUsbOperationCount.incrementAndGet();
++                        setScreenUnlockedFunctions(operationId);
++                    } else if (!mIsMtpServiceBound) {
++                        // MTP or PTP was requested explicitly before the user was unlocked:
++                        // the bind failed then, and without it the process is frozen later.
+                         updateMtpFunction();
+                     }
++                    break;
++                }
++                case MSG_USER_UNLOCKED_AFTER_BOOT: {
++                    if (DEBUG) Slog.d(TAG, "MSG_USER_UNLOCKED_AFTER_BOOT");
+                     if (mUserUnlockedAfterBoot) {
+                         break;
+                     }
+@@ -2680,7 +2714,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                         // If the screen is locked, we must not enable default data functions
+                         // on timeout to prevent lock-screen bypass.
+                         if (!isScreenLocked()) {
+-                            setEnabledFunctions(mScreenUnlockedFunctions, false, operationId);
++                            setScreenUnlockedFunctions(operationId);
+                         } else {
+                             setEnabledFunctions(UsbManager.FUNCTION_NONE, false, operationId);
+                         }
+@@ -2718,7 +2752,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                             // If the screen is locked, we must not enable default
+                             // data functions on timeout to prevent bypass.
+                             if (!isScreenLocked()) {
+-                                setEnabledFunctions(mScreenUnlockedFunctions, false, operationId);
++                                setScreenUnlockedFunctions(operationId);
+                             } else {
+                                 setEnabledFunctions(UsbManager.FUNCTION_NONE, false, operationId);
+                             }
+diff --git a/services/usb/java/com/android/server/usb/UsbService.java b/services/usb/java/com/android/server/usb/UsbService.java
+index dafa69da4..9ccf46c1e 100644
+--- a/services/usb/java/com/android/server/usb/UsbService.java
++++ b/services/usb/java/com/android/server/usb/UsbService.java
+@@ -159,6 +159,11 @@ public class UsbService extends IUsbManager.Stub {
+         public void onUserUnlocking(TargetUser userInfo) {
+             mUsbService.onUnlockUser(userInfo.getUserIdentifier());
+         }
++
++        @Override
++        public void onUserUnlocked(TargetUser userInfo) {
++            mUsbService.onUserUnlocked(userInfo.getUserIdentifier());
++        }
+     }
+ 
+     private static final String TAG = "UsbService";
+@@ -444,6 +449,13 @@ public class UsbService extends IUsbManager.Stub {
+         }
+     }
+ 
++    /** Called when a user is completely unlocked. */
++    public void onUserUnlocked(int user) {
++        if (mDeviceManager != null) {
++            mDeviceManager.onUserUnlocked(user);
++        }
++    }
++
+     /* Returns a list of all currently attached USB devices (host mdoe) */
+     @Override
+     public void getDeviceList(Bundle devices) {
+-- 
+2.34.1
+
