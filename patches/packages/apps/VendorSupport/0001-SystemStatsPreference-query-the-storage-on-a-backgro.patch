@@ -1,0 +1,65 @@
+From 0425a4f016727816447ec583d1aed17b3cc7d862 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sat, 19 Dec 2026 14:48:35 +0900
+Subject: [PATCH] SystemStatsPreference: query the storage on a background
+ thread
+
+The card at the top of Settings asked StorageStatsManager for the free space
+in its constructor, on the main thread. installd adds up the cache of all
+apps for that: 324 ms of the 1789 ms of a cold start of Settings on an
+MSM8974 phone. Do it in the background like TopLevelStoragePreferenceController.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../settings/utils/SystemStatsPreference.kt   | 20 +++++++++++++++----
+ 1 file changed, 16 insertions(+), 4 deletions(-)
+
+diff --git a/src/com/android/settings/utils/SystemStatsPreference.kt b/src/com/android/settings/utils/SystemStatsPreference.kt
+index 1908041..339baf0 100644
+--- a/src/com/android/settings/utils/SystemStatsPreference.kt
++++ b/src/com/android/settings/utils/SystemStatsPreference.kt
+@@ -14,6 +14,7 @@ import android.widget.TextView
+ import com.android.settings.R
+ import com.android.settingslib.deviceinfo.PrivateStorageInfo
+ import com.android.settingslib.deviceinfo.StorageManagerVolumeProvider
++import com.android.settingslib.utils.ThreadUtils
+ import com.android.settingslib.widget.LayoutPreference
+ 
+ class SystemStatsPreference(context: Context, attrs: AttributeSet) : LayoutPreference(context, attrs) {
+@@ -104,9 +105,21 @@ class SystemStatsPreference(context: Context, attrs: AttributeSet) : LayoutPrefe
+     }
+ 
+     private fun updateStorageInfo() {
+-        try {
+-            val info = PrivateStorageInfo.getPrivateStorageInfo(mStorageManagerVolumeProvider)
++        // installd adds up the cache of all apps for this, which takes hundreds of milliseconds:
++        // not on the main thread, where it delays the first frame of Settings.
++        ThreadUtils.postOnBackgroundThread {
++            val info = try {
++                PrivateStorageInfo.getPrivateStorageInfo(mStorageManagerVolumeProvider)
++            } catch (e: Exception) {
++                Log.e(TAG, "Error calculating storage info", e)
++                null
++            }
++            ThreadUtils.postOnMainThread { showStorageInfo(info) }
++        }
++    }
+ 
++    private fun showStorageInfo(info: PrivateStorageInfo?) {
++        if (info != null) {
+             val totalBytes = info.totalBytes
+             val freeBytes = info.freeBytes
+             val usedBytes = totalBytes - freeBytes
+@@ -121,8 +134,7 @@ class SystemStatsPreference(context: Context, attrs: AttributeSet) : LayoutPrefe
+             storageCircle.setProgress(percentageUsed)
+             storageAvailable.text = formattedAvailable
+             storageTotal.text = String.format("%s / %s %s", formattedUsed, formattedTotal, storageUsed)
+-        } catch (e: Exception) {
+-            Log.e(TAG, "Error calculating storage info", e)
++        } else {
+             storageCircle.setProgress(0f)
+             storageAvailable.text = "-- GB"
+             storageTotal.text = "-- GB"
+-- 
+2.34.1
+
