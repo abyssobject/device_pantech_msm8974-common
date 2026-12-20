@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 10 Dec 2026 15:07:16 +0900
+Subject: [PATCH] power: boot loader brightness during the boot
+ (ro.power.bootloader_brightness)
+
+Until the boot has completed PowerManagerService overrides the screen
+brightness with the default brightness ("override(boot)"), assuming the
+boot loader lights the panel with that same value. On a device whose
+boot loader uses another level that is a jump in the middle of the boot
+screens: ef60's boot loader and kernel light the panel with 110 of 216
+(DCS brightness 0x6e), the default brightness is 93 of 216.
+
+ro.power.bootloader_brightness (0..1) names the boot loader's
+brightness: the display is held at it until the boot has completed.
+Not set: the default brightness, unchanged.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Change-Id: Ic8b519941fa899d6761f5af16490da2cbbb9b140
+---
+ .../server/power/PowerManagerService.java     | 29 +++++++++++++++++--
+ 1 file changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/power/PowerManagerService.java b/services/core/java/com/android/server/power/PowerManagerService.java
+index 4fa5074d6..174f4d0b3 100644
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -673,8 +673,30 @@ public final class PowerManagerService extends SystemService
+     public final float mScreenBrightnessMinimum;
+     public final float mScreenBrightnessMaximum;
+     public final float mScreenBrightnessDefault;
++
++    // The brightness the boot loader lights the panel with (0..1), for a device whose boot
++    // loader does not use the default brightness: the display is held at it until the boot
++    // has completed. Not set (or not a brightness): the default brightness, as before.
++    private final float mScreenBrightnessBootLoader = readBootLoaderBrightness();
+     public final float mScreenBrightnessDim;
+ 
++    private static float readBootLoaderBrightness() {
++        final String value = SystemProperties.get("ro.power.bootloader_brightness", "");
++        if (!value.isEmpty()) {
++            try {
++                final float brightness = Float.parseFloat(value);
++                if (brightness >= PowerManager.BRIGHTNESS_MIN
++                        && brightness <= PowerManager.BRIGHTNESS_MAX) {
++                    return brightness;
++                }
++            } catch (NumberFormatException e) {
++                // not a brightness: as if not set
++            }
++            Slog.w(TAG, "ro.power.bootloader_brightness is not a brightness: " + value);
++        }
++        return PowerManager.BRIGHTNESS_INVALID_FLOAT;
++    }
++
+     // Value we store for tracking face down behavior.
+     @VisibleForTesting
+     boolean mIsFaceDown = false;
+@@ -4259,8 +4281,10 @@ public final class PowerManagerService extends SystemService
+                 CharSequence overrideTag = null;
+                 if (!mBootCompleted) {
+                     // Keep the brightness steady during boot. This requires the
+-                    // bootloader brightness and the default brightness to be identical.
+-                    screenBrightnessOverride = mScreenBrightnessDefault;
++                    // bootloader brightness and the default brightness to be identical,
++                    // or the bootloader brightness to be known.
++                    screenBrightnessOverride = mScreenBrightnessBootLoader >= 0.0f
++                            ? mScreenBrightnessBootLoader : mScreenBrightnessDefault;
+                     overrideTag = "boot";
+                 } else {
+                     screenBrightnessOverride = PowerManager.BRIGHTNESS_INVALID_FLOAT;
+@@ -5554,6 +5578,7 @@ public final class PowerManagerService extends SystemService
+             pw.println("  mScreenBrightnessMinimum=" + mScreenBrightnessMinimum);
+             pw.println("  mScreenBrightnessMaximum=" + mScreenBrightnessMaximum);
+             pw.println("  mScreenBrightnessDefault=" + mScreenBrightnessDefault);
++            pw.println("  mScreenBrightnessBootLoader=" + mScreenBrightnessBootLoader);
+             pw.println("  mDoubleTapWakeEnabled=" + mDoubleTapWakeEnabled);
+             pw.println("  mForegroundProfile=" + mForegroundProfile);
+             pw.println("  mUserId=" + mUserId);
+-- 
+2.34.1
+
