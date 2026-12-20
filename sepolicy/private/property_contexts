@@ -1,0 +1,10 @@
+# healthd's charger asks for this property on every battery update (system/core
+# healthd_mode_charger.cpp, Charger::OnHealthInfoChanged) but no policy names it, so it was
+# default_prop and the off-mode charger (charger_vendor) logged a denial each time: 144 in the
+# 80 s of a charger boot (2026-12-21). It is a charger setting like ro.enable_boot_charger_mode.
+ro.charger_mode_autoboot    u:object_r:charger_config_prop:s0 exact bool
+
+# SurfaceFlinger keeps the display mode it starts in until DisplayManager states its policy
+# (frameworks/native patch 0003). A SurfaceFlinger setting of the device like the other
+# ro.surface_flinger.* properties.
+ro.surface_flinger.keep_active_mode_until_policy    u:object_r:surfaceflinger_prop:s0 exact bool
