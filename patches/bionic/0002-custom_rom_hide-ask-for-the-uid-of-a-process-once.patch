@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Sun, 20 Dec 2026 12:03:04 +0900
+Subject: [PATCH] custom_rom_hide: ask for the uid of a process once
+
+is_app_process() made a getuid() system call each time, and every
+property lookup, read and serial check runs it. The platform checks a
+property serial at each trace point, so on ef60 SurfaceFlinger's main
+thread made 213-360 getuid() calls a frame and the RenderThread of
+Settings 171: 79883 calls in the whole system during one list scroll.
+
+The uid of a process is final once its name is. Keep it per pid from
+then on, together with whether the process is DroidGuard, which lets
+processes that are not apps take the short way out of
+__system_property_serial() too. A process still named like a zygote is
+asked again, as before.
+
+Same scroll afterwards: 10974 calls, none from SurfaceFlinger or the
+RenderThread. CPU time of SurfaceFlinger's main thread 1.8 to 1.5-1.8 ms
+a frame, the RenderThread within the noise.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libc/bionic/custom_rom_hide.cpp | 84 ++++++++++++++++++++++++++++++++-
+ 1 file changed, 82 insertions(+), 2 deletions(-)
+
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index ec2be2c..013ba47 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -371,8 +371,10 @@ static bool is_exempt_process() {
+     return result;
+ }
+ 
++static bool has_app_uid();
++
+ static bool is_app_process() {
+-    if ((getuid() % AID_USER_OFFSET) < AID_APP_START) return false;
++    if (!has_app_uid()) return false;
+     if (is_exempt_process()) return false;
+     return true;
+ }
+@@ -406,6 +408,76 @@ static bool compute_droidguard(bool* resolved) {
+ static _Atomic(pid_t) g_droidguard_cached_pid = -1;
+ static _Atomic(bool) g_droidguard_cached_value = false;
+ 
++// What is fixed about a process once its name is final, kept per pid: whether its uid is an
++// app's, and whether it is DroidGuard.
++//
++// Every property lookup, read and serial check asks is_app_process(), and the platform checks
++// a property serial at each trace point. With a getuid() system call in each of them
++// SurfaceFlinger's main thread made 213-360 of those calls a frame on ef60, the RenderThread
++// of Settings 171, 25000 a second in the whole system while a list scrolls.
++//
++// The uid of a process is final when its name is: a zygote child gets its uid while it is
++// specialized and is named after that, and a process that init starts is given its uid before
++// it runs. The names a process has before that (zygote, usap, app_process, "*_zygote",
++// "<pre-initialized>") settle nothing, such a process is asked again. The name is read first
++// and the uid after it, so a uid read from a process whose name is final is the final one.
++static _Atomic(pid_t) g_app_uid_cached_pid = -1;
++static _Atomic(bool) g_app_uid_cached_value = false;
++static _Atomic(pid_t) g_settle_pid = -1;
++static _Atomic(unsigned) g_settle_calls = 0;
++
++static bool uid_is_app() {
++    return (getuid() % AID_USER_OFFSET) >= AID_APP_START;
++}
++
++static void settle_process() {
++    pid_t cur = getpid();
++    // Reading the name costs three system calls: for a process that keeps a name that settles
++    // nothing, do it on the 1st, 2nd, 4th, 8th ... call only.
++    if (atomic_load_explicit(&g_settle_pid, memory_order_relaxed) != cur) {
++        atomic_store_explicit(&g_settle_calls, 0, memory_order_relaxed);
++        atomic_store_explicit(&g_settle_pid, cur, memory_order_relaxed);
++    }
++    unsigned n = atomic_fetch_add_explicit(&g_settle_calls, 1, memory_order_relaxed) + 1;
++    if ((n & (n - 1)) != 0) return;
++
++    int fd = raw_openat("/proc/self/cmdline", O_RDONLY);
++    if (fd < 0) return;
++    char cmdline[256];
++    ssize_t len = raw_read(fd, cmdline, sizeof(cmdline) - 1);
++    raw_close(fd);
++    if (len <= 0) return;
++    cmdline[len] = '\0';
++
++    if (cmdline[0] == '\0' || strncmp(cmdline, "zygote", 6) == 0 ||
++        strcmp(cmdline, "<pre-initialized>") == 0) {
++        return;
++    }
++    const bool droidguard = strcmp(cmdline, DROIDGUARD_PROCESS_NAME) == 0;
++    if (char* colon = strchr(cmdline, ':')) *colon = '\0';
++    if (name_is_zygote(cmdline)) return;
++
++    const bool app_uid = uid_is_app();
++    atomic_store_explicit(&g_app_uid_cached_value, app_uid, memory_order_relaxed);
++    atomic_store_explicit(&g_app_uid_cached_pid, cur, memory_order_release);
++    if (atomic_load_explicit(&g_droidguard_cached_pid, memory_order_acquire) != cur) {
++        atomic_store_explicit(&g_droidguard_cached_value, droidguard, memory_order_release);
++        atomic_store_explicit(&g_droidguard_cached_pid, cur, memory_order_release);
++    }
++}
++
++static bool has_app_uid() {
++    pid_t cur = getpid();
++    if (atomic_load_explicit(&g_app_uid_cached_pid, memory_order_acquire) == cur) {
++        return atomic_load_explicit(&g_app_uid_cached_value, memory_order_relaxed);
++    }
++    settle_process();
++    if (atomic_load_explicit(&g_app_uid_cached_pid, memory_order_acquire) == cur) {
++        return atomic_load_explicit(&g_app_uid_cached_value, memory_order_relaxed);
++    }
++    return uid_is_app();
++}
++
+ static bool is_droidguard_process() {
+     pid_t cur = getpid();
+     if (atomic_load_explicit(&g_droidguard_cached_pid, memory_order_acquire) == cur) {
+@@ -1428,7 +1500,15 @@ bool custom_rom_hide_should_hide_prop(const char* name) {
+ // False only means that the two have to be asked.
+ bool custom_rom_hide_is_untouched_prop(const char* name) {
+     // The PIF config can override any name in DroidGuard.
+-    if (!is_known_not_droidguard()) return false;
++    if (!is_known_not_droidguard()) {
++        // Nothing has asked yet in a process that is not an app (system_server, SurfaceFlinger,
++        // the HALs): is_droidguard_process() is only reached with an app's uid.
++        if (atomic_load_explicit(&g_droidguard_cached_pid, memory_order_acquire) == getpid()) {
++            return false;
++        }
++        settle_process();
++        if (!is_known_not_droidguard()) return false;
++    }
+     // Prefixes of all the names in kSpoofedEmptyProps, kSpoofedValueProps and of the staging
+     // props. The other tables only apply to DroidGuard.
+     static const PrefixEntry kTouchedPrefixes[] = {
+-- 
+2.34.1
+
