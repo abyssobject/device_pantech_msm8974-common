@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 05:19:20 +0900
+Subject: [PATCH] recents: take the icons of the icon row from the task icon
+ cache
+
+The icon row under the recent tasks is rebuilt whenever a task view is
+added or removed, which happens each time the overview opens. Every
+rebuild loaded the activity icon of every task from the package manager
+on the main thread and put a new adaptive icon into each entry. A new
+adaptive icon renders its layers into a bitmap with a software canvas
+on its first draw, and with vector layers that costs tens of
+milliseconds per icon. On the ef60 (MSM8974) a profile of the main
+thread showed about 0.6 s per opening in
+HorizontalScrollView.draw -> ImageView.onDraw ->
+AdaptiveIconDrawable.draw -> VectorDrawable.draw, and the launcher
+skipped 31 to 54 frames each time.
+
+Ask the task icon cache instead. It loads an icon once on its
+background thread, keeps the bitmap, and is the same source the task
+views use, so the row also shows the same icons as the cards.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../views/RecentsIconScrollView.java          | 46 +++++++++++++------
+ 1 file changed, 32 insertions(+), 14 deletions(-)
+
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsIconScrollView.java b/quickstep/src/com/android/quickstep/views/RecentsIconScrollView.java
+index 17f6e93..480dbb9 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsIconScrollView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsIconScrollView.java
+@@ -4,12 +4,11 @@
+  */
+ package com.android.quickstep.views;
+ 
++import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
++
+ import android.content.ComponentName;
+ import android.content.Context;
+-import android.content.pm.PackageManager;
+-import android.graphics.drawable.Drawable;
+ import android.graphics.drawable.GradientDrawable;
+-import android.os.UserHandle;
+ import android.util.AttributeSet;
+ import android.view.Gravity;
+ import android.view.View;
+@@ -19,14 +18,19 @@ import android.widget.LinearLayout;
+ 
+ import com.android.launcher3.R;
+ import com.android.launcher3.LauncherPrefs;
++import com.android.launcher3.util.CancellableTask;
++import com.android.quickstep.RecentsModel;
+ import com.android.systemui.shared.recents.model.Task;
+ 
++import java.util.ArrayList;
++
+ /** A task-card navigator. Each entry represents a card, not an application package. */
+ public class RecentsIconScrollView extends HorizontalScrollView {
+     private RecentsView<?, ?> mRecents;
+     private LinearLayout mRow;
+     private View mSelected;
+     private final Runnable mRefresh = this::rebuild;
++    private final ArrayList<CancellableTask<?>> mIconRequests = new ArrayList<>();
+ 
+     public RecentsIconScrollView(Context context, AttributeSet attrs) {
+         super(context, attrs);
+@@ -53,21 +57,35 @@ public class RecentsIconScrollView extends HorizontalScrollView {
+         if (h != oldh) scheduleRefresh();
+     }
+ 
+-    private Drawable taskIcon(Task task) {
+-        PackageManager pm = getContext().getPackageManager();
+-        ComponentName component = task.key.getComponent();
+-        Drawable icon;
+-        try {
+-            icon = component == null ? pm.getDefaultActivityIcon() : pm.getActivityIcon(component);
+-        } catch (PackageManager.NameNotFoundException e) {
+-            icon = pm.getDefaultActivityIcon();
+-        }
+-        return pm.getUserBadgedIcon(icon, UserHandle.of(task.key.userId));
++    /**
++     * Shows the icon of the task from the icon cache of the recent tasks. The cache loads the
++     * icon on its own thread and keeps it as a bitmap. Loading the activity icon here instead
++     * gave every entry a new adaptive icon on each rebuild, and the first draw of each of them
++     * rendered its vector layers in software on the main thread.
++     */
++    private void loadTaskIcon(Task task, ImageView view) {
++        CancellableTask<?> request = RecentsModel.INSTANCE.get(getContext()).getIconCache()
++                .getBitmapInfoInBackground(task, MAIN_EXECUTOR,
++                        (bitmapInfo, contentDescription, title) ->
++                                view.setImageDrawable(bitmapInfo.newIcon(getContext())));
++        if (request != null) mIconRequests.add(request);
++    }
++
++    private void cancelIconRequests() {
++        for (CancellableTask<?> request : mIconRequests) request.cancel();
++        mIconRequests.clear();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        super.onDetachedFromWindow();
++        cancelIconRequests();
+     }
+ 
+     private void rebuild() {
+         if (mRecents == null || mRow == null) return;
+         mSelected = null;
++        cancelIconRequests();
+         mRow.removeAllViews();
+         for (int i = 0; i < mRecents.getChildCount(); i++) {
+             TaskView card = mRecents.getTaskViewAt(i);
+@@ -95,7 +113,7 @@ public class RecentsIconScrollView extends HorizontalScrollView {
+                         ? component.getPackageName() : getContext().getString(R.string.accessibility_recent_apps));
+                 ImageView icon = new ImageView(getContext());
+                 icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+-                icon.setImageDrawable(taskIcon(task));
++                loadTaskIcon(task, icon);
+                 int size = count > 1 ? Math.min(dp(32), singleSize * 2 / 3) : singleSize;
+                 entry.addView(icon, new LinearLayout.LayoutParams(size, size));
+             }
+-- 
+2.34.1
+
