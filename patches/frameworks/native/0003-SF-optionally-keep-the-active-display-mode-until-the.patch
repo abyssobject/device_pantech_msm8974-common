@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 05:01:55 +0900
+Subject: [PATCH] SF: optionally keep the active display mode until the policy
+ is set
+
+Until DisplayManager sets the display mode specs the policy of the
+RefreshRateSelector allows every refresh rate, and when the display is
+powered on at start SurfaceFlinger applies it: with no content the highest
+refresh rate of the config group is chosen ("initiateModeChange ...
+fps=75.00 Hz" right after "Finished setting power mode 2"). DisplayManager
+then sets the policy of the settings, 60 Hz by default, when it is ready.
+
+Where the switch is invisible that does not matter. On a display that needs
+a full modeset for another refresh rate the panel went dark twice during
+the boot animation, 0.6 s each: 60 -> 75 Hz one second after the animation
+started and 75 -> 60 Hz 25 s later (Pantech ef60, DSI video panel,
+2026-12-21, the mode of the CRTC and bl_power sampled every 50 ms).
+
+ro.surface_flinger.keep_active_mode_until_policy makes the initial policy
+the refresh rate of the active mode. The policy of DisplayManager replaces
+it as a whole, so the settings, battery saver and the thermal limits select
+the mode as before. Off by default.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../surfaceflinger/Scheduler/RefreshRateSelector.cpp   |  8 ++++++++
+ .../surfaceflinger/Scheduler/RefreshRateSelector.h     | 10 +++++++++-
+ services/surfaceflinger/SurfaceFlinger.cpp             |  4 +++-
+ 3 files changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/services/surfaceflinger/Scheduler/RefreshRateSelector.cpp b/services/surfaceflinger/Scheduler/RefreshRateSelector.cpp
+index 28a23c1..f6b7bdb 100644
+--- a/services/surfaceflinger/Scheduler/RefreshRateSelector.cpp
++++ b/services/surfaceflinger/Scheduler/RefreshRateSelector.cpp
+@@ -1481,6 +1481,14 @@ void RefreshRateSelector::updateDisplayModes(DisplayModes modes, DisplayModeId a
+     mDisplayManagerPolicy = {};
+     mDisplayManagerPolicy.defaultMode = activeModeId;
+ 
++    if (mConfig.keepActiveModeUntilPolicy) {
++        // Only the refresh rate of the active mode until DisplayManager sets its policy, which
++        // replaces this one as a whole.
++        const Fps activeFps = activeModeOpt->get()->getPeakFps();
++        mDisplayManagerPolicy.primaryRanges.physical = FpsRange{activeFps, activeFps};
++        mDisplayManagerPolicy.appRequestRanges.physical = FpsRange{activeFps, activeFps};
++    }
++
+     constructAvailableRefreshRates();
+ }
+ 
+diff --git a/services/surfaceflinger/Scheduler/RefreshRateSelector.h b/services/surfaceflinger/Scheduler/RefreshRateSelector.h
+index 23ae918..b9907f8 100644
+--- a/services/surfaceflinger/Scheduler/RefreshRateSelector.h
++++ b/services/surfaceflinger/Scheduler/RefreshRateSelector.h
+@@ -347,13 +347,21 @@ public:
+         // The controller representing how the kernel idle timer will be configured
+         // either on the HWC api or sysprop.
+         ftl::Optional<KernelIdleTimerController> kernelIdleTimerController;
++
++        // Whether the display stays in the mode it is in until DisplayManager states its policy.
++        // Without a policy every refresh rate of the config group is allowed and the highest one
++        // is taken as soon as the display is powered on, i.e. for the boot animation. That is
++        // right where the switch is invisible; a display that needs a full modeset for another
++        // refresh rate blanks for it, and again when the policy asks for the first mode.
++        bool keepActiveModeUntilPolicy = false;
+     };
+ 
+     RefreshRateSelector(DisplayModes, DisplayModeId activeModeId,
+                         Config config = {.enableFrameRateOverride = false,
+                                          .frameRateMultipleThreshold = 0,
+                                          .legacyIdleTimerTimeout = 0ms,
+-                                         .kernelIdleTimerController = {}});
++                                         .kernelIdleTimerController = {},
++                                         .keepActiveModeUntilPolicy = false});
+ 
+     RefreshRateSelector(const RefreshRateSelector&) = delete;
+     RefreshRateSelector& operator=(const RefreshRateSelector&) = delete;
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index f9d7ad0..1fcd5f5 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -4396,7 +4396,9 @@ bool SurfaceFlinger::configureLocked() {
+                          .frameRateMultipleThreshold =
+                                  base::GetIntProperty("debug.sf.frame_rate_multiple_threshold"s, 0),
+                          .legacyIdleTimerTimeout = idleTimerTimeoutMs,
+-                         .kernelIdleTimerController = kernelIdleTimerController};
++                         .kernelIdleTimerController = kernelIdleTimerController,
++                         .keepActiveModeUntilPolicy = base::GetBoolProperty(
++                                 "ro.surface_flinger.keep_active_mode_until_policy"s, false)};
+ 
+                 mDisplayModeController.registerDisplay(*snapshotOpt, *activeModeIdOpt, config);
+                 break;
+-- 
+2.34.1
+
