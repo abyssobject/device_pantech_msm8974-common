@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 05:01:55 +0900
+Subject: [PATCH] LineageParts: apply the hardware keys setting again at boot
+
+"Enable on-screen nav bar" switches the hardware keys off through the
+touch HAL (IKeyDisabler) at the moment it is toggled. The HAL state is a
+kernel switch that starts as "on" at every boot, and the call that applied
+the setting at boot is commented out in BootReceiver; the framework has no
+code for FEATURE_KEY_DISABLE either. So after a reboot the keys worked
+again next to the navigation bar (Pantech ef60, 2026-12-21: force_show_navbar
+1, touch keys_enabled 1, no "hardware keys off" line of the HAL since boot).
+
+Call restoreKeyDisabler() at every boot again. It returns at once on a
+device without the HAL.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ src/org/lineageos/lineageparts/BootReceiver.java | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/org/lineageos/lineageparts/BootReceiver.java b/src/org/lineageos/lineageparts/BootReceiver.java
+index 2f1717c..bf54996 100644
+--- a/src/org/lineageos/lineageparts/BootReceiver.java
++++ b/src/org/lineageos/lineageparts/BootReceiver.java
+@@ -47,7 +47,11 @@ public class BootReceiver extends BroadcastReceiver {
+             setRestoredTunable(ctx);
+         }
+ 
+-        /* ButtonSettings.restoreKeyDisabler(ctx); */
++        // The hardware keys are switched by the touch HAL (IKeyDisabler) and its state does not
++        // survive a reboot; nothing else applies the setting, so without this the keys of a
++        // phone with "Enable on-screen nav bar" on work again after every boot. Does nothing
++        // on a device without the HAL.
++        ButtonSettings.restoreKeyDisabler(ctx);
+         ButtonSettings.restoreKeySwapper(ctx);
+         TouchscreenGestureSettings.restoreTouchscreenGestureStates(ctx);
+     }
+-- 
+2.34.1
+
