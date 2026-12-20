@@ -1,4 +1,4 @@
-# device/pantech/msm8974-common — Pantech MSM8974 phones on LineageOS 23.2 + mainline Linux 7.3
+# Pantech msm8974-common on LineageOS 23.2 + mainline Linux 7.3
 
 The part of the device trees that belongs to the MSM8974 platform and to the userspace used with a
 mainline kernel. It does not build anything by itself: a device tree includes it.
