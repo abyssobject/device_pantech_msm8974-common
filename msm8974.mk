@@ -182,10 +182,16 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     $(LOCAL_PATH)/configs/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
     $(LOCAL_PATH)/configs/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf
-# Default regulatory country until telephony reports one: the IM-A900S/K/L are Korean-market
-# models. With country 00 every 5 GHz channel is passive-scan only.
 PRODUCT_VENDOR_PROPERTIES += \
-    wifi.interface=wlan0 \
+    wifi.interface=wlan0
+# Default regulatory country until telephony reports one: the IM-A900S/K/L are Korean-market
+# models. With country 00 every 5 GHz channel is passive-scan only, and a scan that dwells
+# half a beacon interval per channel then misses the access point (measured: 22 s to several
+# minutes until Wi-Fi reconnects after being switched on, 1.8 s with KR).
+# It has to be a product property: vendor/lineage sets "ro.boot.wificountrycode?=00" as a
+# product property, the optional default is only dropped when the real value is in the same
+# build.prop, and /product is read after /vendor.
+PRODUCT_PRODUCT_PROPERTIES += \
     ro.boot.wificountrycode=KR
 
 # ---- Modem support daemons (mainline remoteproc/QRTR) ----
