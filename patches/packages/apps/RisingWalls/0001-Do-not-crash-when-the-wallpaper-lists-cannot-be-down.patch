@@ -1,0 +1,416 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 05:01:54 +0900
+Subject: [PATCH] Do not crash when the wallpaper lists cannot be downloaded
+
+The application downloads its three lists (homepage, wallpapers, depth
+wallpapers) from raw.githubusercontent.com in MainApplication.onCreate.
+NetworkUtils.getInputStreamFromUrl turned every IOException into a
+RuntimeException on that worker thread, so without a network the process
+died about a second after each start ("UnknownHostException: Unable to
+resolve host raw.githubusercontent.com", 2026-12-21, phone with Wi-Fi on
+but not connected), and the activities read the lists without checking
+whether they had arrived.
+
+A download that fails is now a missing list: the stream, bitmap and
+string helpers return null, the parser reports whether a list was read,
+and the application keeps what it has. It tells the user once per attempt
+that the wallpapers could not be loaded, and loads the missing lists again
+when a validated network appears or the main screen is opened. The pickers,
+the credits and the preview leave or stay as they are when their data is
+missing instead of dereferencing null.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../wallpaperpicker/MainApplication.java      | 73 ++++++++++++++++---
+ .../activities/CreditsActivity.java           |  8 +-
+ .../activities/DepthPickerActivity.java       |  9 +++
+ .../activities/FlatPickerActivity.java        |  9 +++
+ .../activities/PreviewActivity.java           |  5 ++
+ .../wallpaperpicker/jsonparser/Parser.java    | 48 +++++++++---
+ .../wallpaperpicker/utils/NetworkUtils.java   | 11 ++-
+ app/src/main/res/values/strings.xml           |  1 +
+ 8 files changed, 142 insertions(+), 22 deletions(-)
+
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/MainApplication.java b/app/src/main/java/org/risingos/wallpaperpicker/MainApplication.java
+index cb5ca7c..1585edf 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/MainApplication.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/MainApplication.java
+@@ -18,6 +18,9 @@
+ package org.risingos.wallpaperpicker;
+ 
+ import android.app.Application;
++import android.net.ConnectivityManager;
++import android.net.Network;
++import android.net.NetworkCapabilities;
+ import android.os.Handler;
+ import android.util.Log;
+ import android.widget.Toast;
+@@ -36,6 +39,8 @@ import org.risingos.wallpaperpicker.utils.IntentHelper;
+ import java.util.concurrent.LinkedBlockingDeque;
+ import java.util.concurrent.ThreadPoolExecutor;
+ import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.concurrent.atomic.AtomicInteger;
+ 
+ public class MainApplication extends Application {
+     private static MainApplication instance;
+@@ -53,6 +58,12 @@ public class MainApplication extends Application {
+ 
+     private MainActivity mMainActivity;
+ 
++    // manifests being loaded, and whether one of them could not be loaded and the user is to
++    // be told
++    private final AtomicInteger pendingLoads = new AtomicInteger();
++    private final AtomicBoolean loadFailed = new AtomicBoolean();
++    private volatile boolean notifyLoadFailure;
++
+     @Override
+     public void onCreate(){
+         super.onCreate();
+@@ -71,10 +82,43 @@ public class MainApplication extends Application {
+ 
+         intentHelper = new IntentHelper();
+ 
+-        threadPoolExecutor.execute(new Runnable() {
++        loadManifests(true);
++
++        // The manifests come from the network: load what is still missing as soon as there is
++        // a connection that reaches the internet.
++        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(
++                new ConnectivityManager.NetworkCallback() {
++                    @Override
++                    public void onCapabilitiesChanged(Network network,
++                            NetworkCapabilities capabilities) {
++                        if (capabilities.hasCapability(
++                                NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
++                            loadManifests(false);
++                        }
++                    }
++                });
++    }
++
++    /**
++     * Loads the manifests that are not there yet. One round at a time.
++     *
++     * @param notify tell the user when a manifest could not be loaded
++     */
++    public void loadManifests(boolean notify) {
++        final boolean homepage = homepageManifest == null;
++        final boolean flat = flatWallpaperManifest == null;
++        final boolean depth = depthWallpaperManifest == null;
++        final int loads = (homepage ? 1 : 0) + (flat ? 1 : 0) + (depth ? 1 : 0);
++        if (loads == 0 || !pendingLoads.compareAndSet(0, loads)) {
++            return;
++        }
++        loadFailed.set(false);
++        notifyLoadFailure = notify;
++
++        if (homepage) threadPoolExecutor.execute(new Runnable() {
+             @Override
+             public void run() {
+-                Parser.parseHomepageManifest(new OnParseCompleteCallback() {
++                loadDone(Parser.parseHomepageManifest(new OnParseCompleteCallback() {
+                     @Override
+                     public void onParseComplete(Object parsedData) {
+ 
+@@ -95,35 +139,44 @@ public class MainApplication extends Application {
+                                 }
+                             });
+                     }
+-                });
++                }));
+             }
+         });
+ 
+-        threadPoolExecutor.execute(new Runnable() {
++        if (flat) threadPoolExecutor.execute(new Runnable() {
+             @Override
+             public void run() {
+-                    Parser.parseFlatManifest(new OnParseCompleteCallback() {
++                    loadDone(Parser.parseFlatManifest(new OnParseCompleteCallback() {
+                         @Override
+                         public void onParseComplete(Object parsedData) {
+                             flatWallpaperManifest = (FlatWallpaperManifest) parsedData;
+                         }
+-                    }, MainApplication.this);
++                    }, MainApplication.this));
+             }
+         });
+ 
+-        threadPoolExecutor.execute(new Runnable() {
++        if (depth) threadPoolExecutor.execute(new Runnable() {
+             @Override
+             public void run() {
+-                Parser.parseDepthManifest(new OnParseCompleteCallback() {
++                loadDone(Parser.parseDepthManifest(new OnParseCompleteCallback() {
+                     @Override
+                     public void onParseComplete(Object parsedData) {
+                         depthWallpaperManifest = (DepthWallpaperManifest) parsedData;
+                     }
+-                }, MainApplication.this);
++                }, MainApplication.this));
+             }
+         });
+     }
+ 
++    private void loadDone(boolean loaded) {
++        if (!loaded) {
++            loadFailed.set(true);
++        }
++        if (pendingLoads.decrementAndGet() == 0 && loadFailed.get() && notifyLoadFailure) {
++            makeToast(R.string.wallpapers_not_loaded, Toast.LENGTH_LONG);
++        }
++    }
++
+     public void makeToast(@StringRes int text, int duration) {
+         runOnMainThread(new Runnable() {
+             @Override
+@@ -171,6 +224,8 @@ public class MainApplication extends Application {
+             mainActivity.setHomepageManifest(homepageManifest);
+         } else {
+             mMainActivity = mainActivity;
++            // opened again after a failed load: try again
++            loadManifests(true);
+         }
+     }
+ }
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/activities/CreditsActivity.java b/app/src/main/java/org/risingos/wallpaperpicker/activities/CreditsActivity.java
+index 3e268bd..f7e7833 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/activities/CreditsActivity.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/activities/CreditsActivity.java
+@@ -27,6 +27,7 @@ import lineageos.providers.LineageSettings;
+ 
+ import org.risingos.wallpaperpicker.MainApplication;
+ import org.risingos.wallpaperpicker.R;
++import org.risingos.wallpaperpicker.jsonparser.objecs.homepage.HomepageManifest;
+ import org.risingos.wallpaperpicker.utils.SystemBarUtils;
+ 
+ import java.util.List;
+@@ -45,7 +46,12 @@ public class CreditsActivity extends Activity {
+ 
+         TextView creditsView = findViewById(R.id.wallpaper_contributors);
+ 
+-        List<String> contributors = MainApplication.getInstance().getHomepageManifest().getContributors();
++        HomepageManifest homepageManifest = MainApplication.getInstance().getHomepageManifest();
++        if (homepageManifest == null || homepageManifest.getContributors() == null) {
++            // the contributors come with the manifest, which is not loaded (yet)
++            return;
++        }
++        List<String> contributors = homepageManifest.getContributors();
+         String credits = new String();
+         for (int i = 0; i < contributors.size(); i++) {
+             credits += contributors.get(i) + "     ";
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/activities/DepthPickerActivity.java b/app/src/main/java/org/risingos/wallpaperpicker/activities/DepthPickerActivity.java
+index aa1deac..64b0c81 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/activities/DepthPickerActivity.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/activities/DepthPickerActivity.java
+@@ -27,6 +27,7 @@ import android.view.ViewGroup;
+ import android.widget.ImageView;
+ import android.widget.Space;
+ import android.widget.TextView;
++import android.widget.Toast;
+ 
+ import androidx.annotation.NonNull;
+ import androidx.recyclerview.widget.GridLayoutManager;
+@@ -70,6 +71,14 @@ public class DepthPickerActivity extends Activity {
+ 
+         DepthWallpaperManifest depthWallpaperManifest = MainApplication.getInstance().getDepthWallpaperManifest();
+ 
++        if (depthWallpaperManifest == null) {
++            // not loaded (yet): there is nothing to pick from
++            MainApplication.getInstance().makeToast(R.string.wallpapers_not_loaded, Toast.LENGTH_LONG);
++            MainApplication.getInstance().loadManifests(false);
++            finish();
++            return;
++        }
++
+         depthPickerAdapter.setDataSet(depthWallpaperManifest.getWallpapers());
+ 
+         pickerRecycler.setAdapter(depthPickerAdapter);
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/activities/FlatPickerActivity.java b/app/src/main/java/org/risingos/wallpaperpicker/activities/FlatPickerActivity.java
+index d5e6943..4376c2d 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/activities/FlatPickerActivity.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/activities/FlatPickerActivity.java
+@@ -29,6 +29,7 @@ import android.view.ViewGroup;
+ import android.widget.ImageView;
+ import android.widget.Space;
+ import android.widget.TextView;
++import android.widget.Toast;
+ 
+ import androidx.activity.EdgeToEdge;
+ import androidx.annotation.NonNull;
+@@ -77,6 +78,14 @@ public class FlatPickerActivity extends Activity {
+ 
+         flatWallpaperManifest = MainApplication.getInstance().getFlatWallpaperManifest();
+ 
++        if (flatWallpaperManifest == null) {
++            // not loaded (yet): there is nothing to pick from
++            MainApplication.getInstance().makeToast(R.string.wallpapers_not_loaded, Toast.LENGTH_LONG);
++            MainApplication.getInstance().loadManifests(false);
++            finish();
++            return;
++        }
++
+         flatPickerAdapter.setDataSet(flatWallpaperManifest.getWallpapers());
+ 
+         pickerRecycler.setAdapter(flatPickerAdapter);
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/activities/PreviewActivity.java b/app/src/main/java/org/risingos/wallpaperpicker/activities/PreviewActivity.java
+index 5491652..8e9194d 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/activities/PreviewActivity.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/activities/PreviewActivity.java
+@@ -176,6 +176,11 @@ public class PreviewActivity extends FragmentActivity {
+                 MainApplication.getInstance().getThreadPoolExecutor().execute(new NetworkUtils.NetworkRunnable("Bitmap", wallpaperData.getWallpaper(), new NetworkUtils.onFetchCompleteCallback() {
+                     @Override
+                     public void onFetchComplete(Object fetchedData) {
++                        if (fetchedData == null) {
++                            // the wallpaper could not be loaded: the preview keeps the thumbnail
++                            MainApplication.getInstance().makeToast(R.string.wallpapers_not_loaded, Toast.LENGTH_LONG);
++                            return;
++                        }
+                         setBitmap((Bitmap) fetchedData);
+                     }
+                 }));
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/jsonparser/Parser.java b/app/src/main/java/org/risingos/wallpaperpicker/jsonparser/Parser.java
+index 5fb853a..9a0621d 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/jsonparser/Parser.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/jsonparser/Parser.java
+@@ -24,6 +24,7 @@ import com.bumptech.glide.Glide;
+ import com.bumptech.glide.GlideBuilder;
+ import com.bumptech.glide.load.engine.DiskCacheStrategy;
+ import com.google.gson.Gson;
++import com.google.gson.JsonParseException;
+ 
+ import org.risingos.wallpaperpicker.MainApplication;
+ import org.risingos.wallpaperpicker.jsonparser.objecs.depth.DepthWallpaper;
+@@ -38,17 +39,39 @@ import java.util.List;
+ 
+ public class Parser {
+ 
+-    public static void parseHomepageManifest(OnParseCompleteCallback callback) {
+-        String json = NetworkUtils.getStringFromUrl("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/homepage_manifest.json");
+-        HomepageManifest homepageManifest = new Gson().fromJson(json, HomepageManifest.class);
++    // null: the manifest could not be loaded (offline) or is not a manifest (a captive portal
++    // answers with its own page)
++    private static <T> T loadManifest(String url, Class<T> type) {
++        String json = NetworkUtils.getStringFromUrl(url);
++        if (json == null) {
++            return null;
++        }
++        try {
++            return new Gson().fromJson(json, type);
++        } catch (JsonParseException e) {
++            Log.w("Parser", "not a manifest: " + url + ": " + e);
++            return null;
++        }
++    }
++
++    // The parse methods return false, without calling the callback, when the manifest could
++    // not be loaded.
++    public static boolean parseHomepageManifest(OnParseCompleteCallback callback) {
++        HomepageManifest homepageManifest = loadManifest("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/homepage_manifest.json", HomepageManifest.class);
++        if (homepageManifest == null || homepageManifest.getImages() == null
++                || homepageManifest.getImages().size() < 4) {
++            return false;
++        }
+         homepageManifest.notifyParseComplete();
+         callback.onParseComplete(homepageManifest);
++        return true;
+     }
+ 
+-    public static void parseFlatManifest(OnParseCompleteCallback callback, Context context) {
+-        String json = NetworkUtils.getStringFromUrl("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/flat_manifest.json");
+-
+-        FlatWallpaperManifest flatWallpaperManifest = new Gson().fromJson(json, FlatWallpaperManifest.class);
++    public static boolean parseFlatManifest(OnParseCompleteCallback callback, Context context) {
++        FlatWallpaperManifest flatWallpaperManifest = loadManifest("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/flat_manifest.json", FlatWallpaperManifest.class);
++        if (flatWallpaperManifest == null || flatWallpaperManifest.getWallpapers() == null) {
++            return false;
++        }
+ 
+         callback.onParseComplete(flatWallpaperManifest);
+ 
+@@ -62,12 +85,14 @@ public class Parser {
+                 }
+             }
+         });
++        return true;
+     }
+ 
+-    public static void parseDepthManifest(OnParseCompleteCallback callback, Context context) {
+-        String json = NetworkUtils.getStringFromUrl("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/depth_manifest.json");
+-
+-        DepthWallpaperManifest depthWallpaperManifest = new Gson().fromJson(json, DepthWallpaperManifest.class);
++    public static boolean parseDepthManifest(OnParseCompleteCallback callback, Context context) {
++        DepthWallpaperManifest depthWallpaperManifest = loadManifest("https://raw.githubusercontent.com/RisingOS-Revived/risingwalls_storage/fifteen/depth_manifest.json", DepthWallpaperManifest.class);
++        if (depthWallpaperManifest == null || depthWallpaperManifest.getWallpapers() == null) {
++            return false;
++        }
+ 
+         callback.onParseComplete(depthWallpaperManifest);
+ 
+@@ -81,5 +106,6 @@ public class Parser {
+                 }
+             }
+         });
++        return true;
+     }
+ }
+diff --git a/app/src/main/java/org/risingos/wallpaperpicker/utils/NetworkUtils.java b/app/src/main/java/org/risingos/wallpaperpicker/utils/NetworkUtils.java
+index 0843ba8..875601f 100644
+--- a/app/src/main/java/org/risingos/wallpaperpicker/utils/NetworkUtils.java
++++ b/app/src/main/java/org/risingos/wallpaperpicker/utils/NetworkUtils.java
+@@ -36,6 +36,9 @@ import java.util.stream.Collectors;
+ public class NetworkUtils {
+     public static Bitmap getBitmapFromUrl(String url) {
+         InputStream inputStream = getInputStreamFromUrl(url);
++        if (inputStream == null) {
++            return null;
++        }
+         Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
+         
+         try {
+@@ -49,6 +52,9 @@ public class NetworkUtils {
+ 
+     public static String getStringFromUrl(String url) {
+         InputStream inputStream = getInputStreamFromUrl(url);
++        if (inputStream == null) {
++            return null;
++        }
+         String string = new BufferedReader(new InputStreamReader(inputStream))
+                 .lines().parallel().collect(Collectors.joining("\n"));
+ 
+@@ -65,6 +71,8 @@ public class NetworkUtils {
+         void onFetchComplete(Object fetchedData);
+     }
+ 
++    // null: the server cannot be reached (no network, no DNS, ...). The callers pass that on -
++    // being offline is an ordinary state of a phone, not an error of the program.
+     private static InputStream getInputStreamFromUrl(String url) {
+         InputStream input;
+ 
+@@ -80,7 +88,8 @@ public class NetworkUtils {
+             connection.setReadTimeout(1000);
+             input = connection.getInputStream();
+         } catch (IOException e) {
+-            throw new RuntimeException(e);
++            Log.w("NetworkUtils", "cannot load " + url + ": " + e);
++            return null;
+         }
+ 
+         return input;
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 5f069b7..6cd66a8 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -72,6 +72,7 @@
+     <!-- Toasts -->
+     <string name="apply_complete">Wallpaper updated</string>
+     <string name="apply_fail">Wallpaper update failed</string>
++    <string name="wallpapers_not_loaded">Wallpapers could not be loaded. Check the internet connection.</string>
+     <string name="saving_wallpaper">Wallpaper saved to Downloads</string>
+     <string name="depth_not_avalible">Comming soon!</string>
+ </resources>
+-- 
+2.34.1
+
