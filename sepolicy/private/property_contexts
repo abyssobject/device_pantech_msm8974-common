@@ -8,3 +8,11 @@ ro.charger_mode_autoboot    u:object_r:charger_config_prop:s0 exact bool
 # (frameworks/native patch 0003). A SurfaceFlinger setting of the device like the other
 # ro.surface_flinger.* properties.
 ro.surface_flinger.keep_active_mode_until_policy    u:object_r:surfaceflinger_prop:s0 exact bool
+
+# minui asks for these when it starts (bootable/recovery minui graphics.cpp and events.cpp,
+# LineageOS additions) but no policy names them, so they were default_prop and the off-mode
+# charger (charger_vendor), which draws with minui, logged a denial at start (2026-12-21).
+# Display and input settings of minui like the other ro.minui.* properties.
+ro.minui.default_touch_rotation     u:object_r:recovery_config_prop:s0 exact string
+ro.minui.blacklist_input_devices    u:object_r:recovery_config_prop:s0 exact string
+ro.recovery.skip_ev_rel_input       u:object_r:recovery_config_prop:s0 exact bool
