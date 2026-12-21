@@ -89,6 +89,9 @@ on post-fs-data
     mkdir /data/vendor/ef60_time 0700 system system
     mkdir /data/vendor/nfc 0770 nfc nfc
     start ef60-timekeepd
+    # pstore records of a boot that did not end cleanly (ef60-bootlog.sh; domain ef60_bootlog)
+    mkdir /data/vendor/ef60_bootlog 0750 system log
+    exec_background - system log -- /vendor/bin/ef60-bootlog.sh
 
 on boot
 

@@ -68,6 +68,17 @@ PRODUCT_PACKAGES += \
     libGLESv2_mesa \
     libgallium_dri
 
+# SurfaceFlinger work budget while it composes with the GPU (blur, transitions): 18 ms.
+# The Adreno 330 has one ring without preemption, so the composition job waits for the app's
+# job that is running. Measured on the notification shade (Perfetto, 75 Hz): SurfaceFlinger
+# hands its job to the GPU 5.5 ms after its wake-up, the job takes 4.2 ms (p99 6.1) and an app
+# job ahead of it up to 7.5 ms (SystemUI p90), i.e. done after 10 ms alone and after up to
+# 17.6 ms behind an app job. With the default budget (period - 1 ms = 12.33 ms) 159-208 of
+# ~1000 frames were "SurfaceFlinger GPU Deadline Missed"; with 18 ms 16-19. Only the early
+# and GL-early offsets change (the frames SurfaceFlinger marks as GPU-composed or as part of
+# a transition); the late offsets (overlay composition) and the app budget stay as they were.
+# high_fps_* = 75 Hz (period 13.33 ms): 13.33 + 4.67 = 18 ms, app 25.67 ms as before.
+# the others = 60 Hz (16.67 ms): 16.67 + 1.33 = 18 ms, app 20.67 ms as before.
 PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.egl=mesa \
     ro.hardware.gralloc=minigbm_msm \
@@ -77,6 +88,14 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.surface_flinger.max_frame_buffer_acquired_buffers=3 \
     ro.surface_flinger.running_without_sync_framework=false \
     debug.sf.disable_backpressure=0 \
+    debug.sf.high_fps_early_phase_offset_ns=-4666667 \
+    debug.sf.high_fps_early_app_phase_offset_ns=-3666667 \
+    debug.sf.high_fps_early_gl_phase_offset_ns=-4666667 \
+    debug.sf.high_fps_early_gl_app_phase_offset_ns=-3666667 \
+    debug.sf.early_phase_offset_ns=-1333333 \
+    debug.sf.early_app_phase_offset_ns=-5333333 \
+    debug.sf.early_gl_phase_offset_ns=-1333333 \
+    debug.sf.early_gl_app_phase_offset_ns=-5333333 \
     debug.renderengine.backend=skiaglthreaded \
     debug.hwui.renderer=skiagl
 
@@ -230,6 +249,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/bin/ef60-rproc.sh:$(TARGET_COPY_OUT_VENDOR)/bin/ef60-rproc.sh \
     $(LOCAL_PATH)/rootdir/bin/ef60-gpu-gate.sh:$(TARGET_COPY_OUT_VENDOR)/bin/ef60-gpu-gate.sh \
+    $(LOCAL_PATH)/rootdir/bin/ef60-bootlog.sh:$(TARGET_COPY_OUT_VENDOR)/bin/ef60-bootlog.sh \
     $(LOCAL_PATH)/rootdir/etc/init.msm8974.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.msm8974.rc \
     $(LOCAL_PATH)/rootdir/etc/init.msm8974.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.msm8974.usb.rc \
     $(LOCAL_PATH)/rootdir/etc/init.msm8974.metadata.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.msm8974.metadata.rc \

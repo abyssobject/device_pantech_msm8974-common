@@ -34,3 +34,16 @@ set_prop(ef60_gpu_gate, vendor_ef60_gfx_prop)
 # boot markers and the fallback note in /data/vendor/ef60_gpu
 allow ef60_gpu_gate ef60_gpu_data_file:dir rw_dir_perms;
 allow ef60_gpu_gate ef60_gpu_data_file:file create_file_perms;
+
+# ef60-bootlog.sh: copies the pstore records (kernel console of the previous boot, panic
+# records) of a boot that did not end cleanly to /data/vendor/ef60_bootlog.
+type ef60_bootlog, domain;
+type ef60_bootlog_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ef60_bootlog)
+allow ef60_bootlog vendor_shell_exec:file rx_file_perms;
+allow ef60_bootlog vendor_toolbox_exec:file rx_file_perms;
+allow ef60_bootlog pstorefs:dir r_dir_perms;
+allow ef60_bootlog pstorefs:file r_file_perms;
+allow ef60_bootlog ef60_bootlog_data_file:dir create_dir_perms;
+allow ef60_bootlog ef60_bootlog_data_file:file create_file_perms;
+get_prop(ef60_bootlog, bootloader_prop)
