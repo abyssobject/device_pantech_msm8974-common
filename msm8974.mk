@@ -99,6 +99,16 @@ PRODUCT_VENDOR_PROPERTIES += \
     debug.renderengine.backend=skiaglthreaded \
     debug.hwui.renderer=skiagl
 
+# Background blur filter. SurfaceFlinger picks KawaseDarkmoon ("made for weak GPUs") for a
+# device that sets this, KawaseDualFilterV2 otherwise. Only KawaseDarkmoon takes a scaled
+# input, which lets RenderEngine draw the layers a blur fully covers at half size
+# (ReducedBlurBackdrop). Measured on the Adreno 330 at 450 MHz during app launches, the
+# SurfaceFlinger GPU job of a frame with a blur: 12.2 ms with V2 (189 frames), 8.2 ms on the
+# reduced path with Darkmoon (143 of 215 frames) against the 13.33 ms frame, and vblanks
+# missed 12.1 % -> 8.6 %. Screenshots of the settled blur are identical pixel for pixel.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.evolution.glass_low_end=true
+
 # (max_graphics 540x960 was tried and reverted: the boot animation layer then covered only the
 # top-left quarter of the panel and drm_hwcomposer rejected planes. The real CPU hog was the
 # shader-cache priming below.)
