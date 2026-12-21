@@ -106,7 +106,9 @@ PRODUCT_VENDOR_PROPERTIES += \
 # SurfaceFlinger GPU job of a frame with a blur: 12.2 ms with V2 (189 frames), 8.2 ms on the
 # reduced path with Darkmoon (143 of 215 frames) against the 13.33 ms frame, and vblanks
 # missed 12.1 % -> 8.6 %. Screenshots of the settled blur are identical pixel for pixel.
-PRODUCT_VENDOR_PROPERTIES += \
+# A system property: the name has no vendor property context, so init refuses to set it from
+# /vendor/build.prop (vendor_init may not set default_prop).
+PRODUCT_SYSTEM_PROPERTIES += \
     ro.evolution.glass_low_end=true
 
 # (max_graphics 540x960 was tried and reverted: the boot animation layer then covered only the
