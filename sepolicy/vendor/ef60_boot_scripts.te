@@ -46,6 +46,5 @@ allow ef60_bootlog pstorefs:dir r_dir_perms;
 allow ef60_bootlog pstorefs:file r_file_perms;
 allow ef60_bootlog ef60_bootlog_data_file:dir create_dir_perms;
 allow ef60_bootlog ef60_bootlog_data_file:file create_file_perms;
-# ro.bootmode and ro.boot.bootreason for the history line
+# ro.bootmode for the history line (the boot reason property is system-internal: not read)
 get_prop(ef60_bootlog, bootloader_prop)
-get_prop(ef60_bootlog, bootloader_boot_reason_prop)

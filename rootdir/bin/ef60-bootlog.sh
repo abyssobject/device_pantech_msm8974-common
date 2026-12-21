@@ -8,7 +8,7 @@
 # reset to factory state) before anything was copied. DropBox keeps only the
 # last part of the console for three days.
 #
-# At every boot: one line in history.txt (boot reason, did the previous boot
+# At every boot: one line in history.txt (boot mode, did the previous boot
 # end with the kernel's restart / power-off message, new panic records). When
 # the previous boot did not end cleanly or there is a new panic record, the
 # console, the pmsg log and the records are copied (gzip) to a numbered
@@ -41,7 +41,7 @@ for f in $P/dmesg-ramoops-*; do
 done
 
 last=$(tail -n 1 $P/console-ramoops-0 2>/dev/null | cut -c1-110)
-echo "$seq $(date '+%Y-%m-%d %H:%M:%S') reason=$(getprop ro.boot.bootreason) mode=$(getprop ro.bootmode) prev_clean=$clean records=$(echo $new | wc -w) kernel=$(uname -r) last=[$last]" >> $D/history.txt
+echo "$seq $(date '+%Y-%m-%d %H:%M:%S') mode=$(getprop ro.bootmode) prev_clean=$clean records=$(echo $new | wc -w) kernel=$(uname -r) last=[$last]" >> $D/history.txt
 
 if [ "$clean" = no ] || [ -n "$new" ]; then
     o=$D/$(printf %05d $seq)
