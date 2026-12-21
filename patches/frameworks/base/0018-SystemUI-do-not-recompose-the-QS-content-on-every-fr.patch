@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 20:14:14 +0900
+Subject: [PATCH 18/22] SystemUI: do not recompose the QS content on every
+ frame of a shade drag
+
+QSFragmentCompose read viewModel.panelExpansionFraction in composition to
+provide LocalQsTileBlurVisible. That snapshot state is written for every
+frame of a shade drag, so the scope around CollapsableQuickSettingsSTL was
+invalidated each frame, and the function, a member of an unstable class and
+so never skipped, ran again together with its SceneTransitionLayout and the
+tile layouts below it.
+
+A call graph profile of the SystemUI main thread over six shade open/close
+cycles on ef60 has Recomposer.performRecompose at 11 % of the thread's CPU
+time, with this scope at 5.7 %, CollapsableQuickSettingsSTL at 4.7 % and
+SceneTransitionLayout at 4.2 %; in a Perfetto trace 254 of the 319 frames
+over 13.3 ms contain Compose:recompose (1386 ms in total).
+
+Only the comparison with the threshold matters: read it through
+derivedStateOf, which invalidates the scope when the result changes.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../qs/composefragment/QSFragmentCompose.kt     | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 0cf50a068..2e6827216 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -610,11 +610,20 @@ constructor(
+                                 .thenIf(viewModel.showingMirror) { Modifier.gesturesDisabled() }
+                                 .graphicsLayer { alpha = pickerHiddenAlpha }
+                         ) {
++                            // panelExpansionFraction changes on every frame of a shade drag.
++                            // Reading it here directly would recompose this scope, and with it
++                            // the whole QS content, each of those frames; observe only whether
++                            // the threshold is crossed.
++                            val tileBlurVisible by
++                                remember(viewModel) {
++                                    derivedStateOf {
++                                        viewModel.isQsVisibleAndAnyShadeExpanded &&
++                                            !viewModel.showingMirror &&
++                                            viewModel.panelExpansionFraction >= 0.995f
++                                    }
++                                }
+                             CompositionLocalProvider(
+-                                LocalQsTileBlurVisible provides
+-                                    (viewModel.isQsVisibleAndAnyShadeExpanded &&
+-                                        !viewModel.showingMirror &&
+-                                        viewModel.panelExpansionFraction >= 0.995f)
++                                LocalQsTileBlurVisible provides tileBlurVisible
+                             ) {
+                                 CollapsableQuickSettingsSTL(oneUiTileStore)
+                             }
+-- 
+2.34.1
+

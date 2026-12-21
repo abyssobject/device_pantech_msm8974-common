@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 20:14:14 +0900
+Subject: [PATCH 19/22] SystemUI: two more pieces of per-frame main thread work
+ in the shade window
+
+ - StatusBarRoot placed the dynamic island after every status bar layout
+   change by reading its two offset settings for USER_CURRENT, a binder
+   transaction each (30 in six shade open/close cycles). Read the observed
+   copies from CurrentUserSettings.
+ - InfoWidgetsSection's pre-draw listener is registered on the shade
+   window's view tree, so it runs for every frame of the unlocked shade as
+   well, and searched the whole window for three clock views each time
+   (findViewTraversal: 2.4 % of the main thread's CPU time in a profile of
+   shade drags). The result is only used while the widget is shown; search
+   only then.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../view/layout/sections/InfoWidgetsSection.kt   |  5 ++++-
+ .../shared/ui/composable/StatusBarRoot.kt        | 16 ++++++++++------
+ .../shared/DynamicIslandFeatureSettings.kt       | 12 ++++++++++++
+ 3 files changed, 26 insertions(+), 7 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InfoWidgetsSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InfoWidgetsSection.kt
+index 63379d899..e2feb6742 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InfoWidgetsSection.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InfoWidgetsSection.kt
+@@ -93,7 +93,10 @@ constructor(
+                     ActivityManager.getCurrentUser()) != 0
+             val params = widget.layoutParams as? ConstraintLayout.LayoutParams
+             var awakeClockBottom = (root.getTag(R.id.ambient_peek_clock_bottom) as? Float) ?: -1f
+-            if (awakeClockBottom <= 0f && !statusBarStateController.isDozing) {
++            // This listener runs for every frame of the shade window, the unlocked shade
++            // included; the clock bottom is only used while the widget is shown, so do not
++            // search the window's view tree for the clocks otherwise.
++            if (awakeClockBottom <= 0f && !statusBarStateController.isDozing && widget.isShown) {
+                 val clockLocation = IntArray(2)
+                 for (id in intArrayOf(R.id.clock_ls, ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                     ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE)) {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
+index cfa9cb5ea..90ba5aa44 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
+@@ -474,14 +474,18 @@ fun StatusBarRoot(
+ 
+                 fun applyIslandOffset() {
+                     islandOffsetXPx =
+-                        with(DynamicIslandFeatureSettings) {
+-                            islandResolver.readDynamicIslandOffsetPx(OFFSET_X_DP10, islandDensity)
+-                        }
++                        DynamicIslandFeatureSettings.dynamicIslandOffsetPx(
++                            context,
++                            DynamicIslandFeatureSettings.OFFSET_X_DP10,
++                            islandDensity,
++                        )
+                     composeView.translationX = islandOffsetXPx
+                     composeView.translationY =
+-                        with(DynamicIslandFeatureSettings) {
+-                            islandResolver.readDynamicIslandOffsetPx(OFFSET_Y_DP10, islandDensity)
+-                        }
++                        DynamicIslandFeatureSettings.dynamicIslandOffsetPx(
++                            context,
++                            DynamicIslandFeatureSettings.OFFSET_Y_DP10,
++                            islandDensity,
++                        )
+                 }
+ 
+                 var islandReleaseFraction = 0f
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
+index f65992fef..0d4d08aa1 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
+@@ -23,6 +23,7 @@ import android.os.Handler
+ import android.os.Looper
+ import android.os.UserHandle
+ import android.provider.Settings
++import com.android.systemui.util.settings.CurrentUserSettings
+ import kotlinx.coroutines.channels.awaitClose
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.callbackFlow
+@@ -112,6 +113,17 @@ object DynamicIslandFeatureSettings {
+         return dp10 / 10f * density
+     }
+ 
++    /**
++     * As [readDynamicIslandOffsetPx], from the observed copy of the setting: for the status bar,
++     * which places the island on the main thread after every layout change.
++     */
++    fun dynamicIslandOffsetPx(context: Context, key: String, density: Float): Float {
++        val dp10 =
++            CurrentUserSettings.systemInt(context, key, 0)
++                .coerceIn(-OFFSET_DP10_LIMIT, OFFSET_DP10_LIMIT)
++        return dp10 / 10f * density
++    }
++
+     fun ContentResolver.readDynamicIslandScale(key: String): Float {
+         val percent =
+             Settings.System.getIntForUser(
+-- 
+2.34.1
+

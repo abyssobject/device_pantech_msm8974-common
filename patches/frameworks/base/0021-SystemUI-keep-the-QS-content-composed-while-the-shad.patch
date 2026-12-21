@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 22:10:38 +0900
+Subject: [PATCH 21/22] SystemUI: keep the QS content composed while the shade
+ is closed
+
+QSFragmentCompose composed its whole content when the shade started to
+open and disposed of it after the close. Measured on ef60 (msm8974,
+12 shade swipes, Perfetto): the first frame of every open takes 104 ms on
+average on the main thread (Compose measure 44 ms, recomposition 28 ms,
+draw 25 ms) and the following three frames 20-40 ms, i.e. about ten missed
+vsyncs at 75 Hz right when the finger starts to move; the disposal makes
+the last frames of the close 20-29 ms.
+
+The code already has the path that keeps the content composed and only
+skips placing it while hidden (alwaysCompose), the same thing
+MistQSFragmentCompose and the scene container's shade scenes do. Tiles
+only listen while visible (isListening), edit mode is stopped and the
+scroll position reset by the existing snapshotFlow collectors.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../systemui/qs/composefragment/QSFragmentCompose.kt        | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 2e6827216..4a0e2ed42 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -2477,8 +2477,12 @@ private fun interactionsConfig() =
+         surfaceCornerRadius = 16.dp,
+     )
+ 
++// Keep the QS content composed while the shade is closed, like MistQSFragmentCompose and the
++// scene container's ShadeScene/QuickSettingsScene do. Composing it from scratch on every shade
++// open takes one frame of 100 ms and more on slow SoCs (104 ms on average on msm8974), and
++// disposing of it stretches the last frames of every close.
+ private inline val alwaysCompose
+-    get() = false
++    get() = true
+ 
+ /**
+  * Forces the configuration and themes to be dark theme. This is needed in order to have
+-- 
+2.34.1
+

@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 22:10:37 +0900
+Subject: [PATCH 20/22] SystemUI: LocalQsTileBlurVisible must not be a static
+ composition local
+
+Its value changes when the shade reaches or leaves full expansion. A
+static local invalidates the whole content of its provider on a change,
+here CollapsableQuickSettingsSTL with both QS scenes: on ef60 that is one
+frame with 49 recompositions taking 26-28 ms at the end of every shade
+open and at the start of every close (Perfetto, 12 of 12 swipes).
+
+Only qsTileBackgroundModifier reads it; with a dynamic local just those
+readers are recomposed.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../systemui/qs/panels/ui/compose/infinitegrid/Tile.kt      | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+index 9c045ded6..901d8fb64 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+@@ -73,7 +73,6 @@ import androidx.compose.runtime.produceState
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberUpdatedState
+ import androidx.compose.runtime.compositionLocalOf
+-import androidx.compose.runtime.staticCompositionLocalOf
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+@@ -698,7 +697,10 @@ internal fun rememberCustomLabelColors(): CustomLabelColors {
+  */
+ 
+ // The QS host can remain composed after the shade closes. Do not retain blur regions then.
+-internal val LocalQsTileBlurVisible = staticCompositionLocalOf { false }
++// Not a static local: the value flips whenever the shade becomes fully expanded or leaves that
++// state, and a static local would then recompose everything below its provider (the whole QS
++// content) instead of only the tile backgrounds that read it.
++internal val LocalQsTileBlurVisible = compositionLocalOf { false }
+ 
+ /** Neon uses a translucent tint; an opaque stock surface underneath defeats it. */
+ /** Each active/inactive appearance selects either a style or a background effect. */
+-- 
+2.34.1
+

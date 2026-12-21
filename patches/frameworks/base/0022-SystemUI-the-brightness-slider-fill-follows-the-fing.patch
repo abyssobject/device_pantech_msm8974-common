@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Tue, 22 Dec 2026 01:56:16 +0900
+Subject: [PATCH 22/22] SystemUI: the brightness slider fill follows the finger
+ without a spring
+
+GlassSliderCore animated the fill towards the drag position with
+spring(StiffnessMediumLow) even while a finger was on it, so the fill
+trailed the touch. Measured on ef60 against the pointer location
+crosshair in the same captured frames, starting from rest: 22 px behind
+at 113 px/s, 54 px at 283 px/s and 106 px at 680 px/s, i.e. about 150 ms.
+
+The spring belongs to changes that do not come from the finger (a tap,
+automatic brightness, the value settling after a release). While
+dragging, show the drag position itself and let the animated value follow
+it with snap(), so the animation after the release starts where the
+finger left the fill. AxQsSlider and the expanded brightness popup
+already work this way.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../brightness/ui/compose/BrightnessSlider.kt         | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt b/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt
+index 98f7cdb08..d857e8ba9 100644
+--- a/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt
++++ b/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt
+@@ -21,6 +21,7 @@ import android.view.MotionEvent
+ import androidx.annotation.VisibleForTesting
+ import androidx.compose.animation.core.Spring
+ import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.snap
+ import androidx.compose.animation.core.spring
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.clickable
+@@ -325,11 +326,17 @@ fun GlassSliderCore(
+     val rawFraction = ((value - valueRange.start) /
+             (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+ 
+-    val fraction by animateFloatAsState(
++    // The spring is for changes that do not come from the finger (a tap, automatic brightness,
++    // another slider). Under a finger it made the fill trail the touch by about 150 ms, so while
++    // dragging the fill is the drag position itself; the animated value follows it without a
++    // spring so that the animation after the release starts where the finger left it.
++    val animatedFraction by animateFloatAsState(
+         targetValue = dragFraction ?: rawFraction,
+-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
++        animationSpec =
++            if (dragFraction != null) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+         label = "tile_brightness_fraction",
+     )
++    val fraction = dragFraction ?: animatedFraction
+ 
+     BoxWithConstraints(
+         modifier = Modifier
+-- 
+2.34.1
+

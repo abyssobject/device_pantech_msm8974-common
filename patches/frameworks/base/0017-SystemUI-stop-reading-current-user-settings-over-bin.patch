@@ -1,0 +1,433 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Mon, 21 Dec 2026 18:03:33 +0900
+Subject: [PATCH 17/22] SystemUI: stop reading current-user settings over
+ binder on the main thread
+
+Settings.*.get*ForUser(..., USER_CURRENT) never uses the client side settings
+cache (it only serves reads for the caller's own user id), so each call is a
+synchronous transaction to the settings provider. Several places did that on
+the main thread while the shade moves:
+
+ - ScrimController.applyState read qs_background_transparency for every
+   frame of a shade drag,
+ - the brightness slider read ten settings twice and registered ten content
+   observers and a receiver every time it entered the composition, i.e. on
+   every shade open, and unregistered them on close,
+ - the QQS content settings did the same with two settings,
+ - WeatherViewController polls seven settings every five seconds,
+ - the Wi-Fi standard icon read its setting on every start.
+
+An IPC trace of six shade open/close cycles on ef60 showed 829 binder calls
+from the SystemUI main thread, about 560 of them from these call sites; in a
+Perfetto trace the slow frames (over 13.3 ms) of the shade held 1033 binder
+transactions taking 784 ms.
+
+Add CurrentUserSettings, which reads a setting once, keeps it current with
+one observer per key (plus the user switch) on its own thread and holds it in
+snapshot state, and read through it at these call sites. Composables that
+read it are recomposed when the setting changes, as before.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../ui/compose/BrightnessAppearance.kt        |  88 ++++----------
+ .../qs/composefragment/QSFragmentCompose.kt   |  40 ++-----
+ .../statusbar/WifiStandardController.kt       |  11 +-
+ .../statusbar/phone/ScrimController.java      |  10 +-
+ .../util/settings/CurrentUserSettings.kt      | 108 ++++++++++++++++++
+ .../systemui/weather/WeatherViewController.kt |   8 +-
+ 6 files changed, 151 insertions(+), 114 deletions(-)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/util/settings/CurrentUserSettings.kt
+
+diff --git a/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessAppearance.kt b/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessAppearance.kt
+index 02e7215f8..f53bbe54d 100644
+--- a/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessAppearance.kt
++++ b/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessAppearance.kt
+@@ -4,20 +4,7 @@
+  */
+ package com.android.systemui.brightness.ui.compose
+ 
+-import android.content.BroadcastReceiver
+-import android.content.Context
+-import android.content.Intent
+-import android.content.IntentFilter
+-import android.database.ContentObserver
+-import android.os.Handler
+-import android.os.Looper
+-import android.os.UserHandle
+-import android.provider.Settings
+ import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.DisposableEffect
+-import androidx.compose.runtime.getValue
+-import androidx.compose.runtime.mutableStateOf
+-import androidx.compose.runtime.remember
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.drawBehind
+ import androidx.compose.ui.draw.drawWithCache
+@@ -39,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
+ import androidx.compose.ui.graphics.drawscope.clipRect
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.unit.dp
++import com.android.systemui.util.settings.CurrentUserSettings
+ 
+ internal data class BrightnessAppearance(
+     val style: Int = 0,
+@@ -54,60 +42,28 @@ internal data class BrightnessAppearance(
+ 
+ @Composable
+ internal fun rememberBrightnessAppearance(): BrightnessAppearance {
++    // The slider enters the composition every time the shade opens. The values come from
++    // CurrentUserSettings, which reads each setting once and observes it, so entering costs no
++    // binder transactions; reading them here also recomposes the slider when one changes.
+     val context = LocalContext.current
+-    val resolver = context.contentResolver
+-    fun read(): BrightnessAppearance {
+-        fun enabled(key: String) =
+-            Settings.System.getIntForUser(resolver, key, 0, UserHandle.USER_CURRENT) != 0
+-        fun color(key: String, default: Int) =
+-            Color(Settings.System.getIntForUser(resolver, key, default, UserHandle.USER_CURRENT))
+-        val fillEnabled = enabled("qs_brightness_color_enabled")
+-        val configuredEffect = Settings.System.getIntForUser(resolver, "qs_brightness_color_effect", 0,
+-            UserHandle.USER_CURRENT).coerceIn(0, 3)
+-        val effect = if (configuredEffect == 0 && fillEnabled &&
+-            enabled("qs_brightness_gradient_enabled")) 3 else configuredEffect
+-        return BrightnessAppearance(
+-            style = if (effect == 0) Settings.System.getIntForUser(
+-                resolver, "qs_brightness_style", 0, UserHandle.USER_CURRENT
+-            ).coerceIn(0, 7) else 0,
+-            fill = if (fillEnabled || effect != 0) color("qs_brightness_color", 0xff6200ee.toInt()) else null,
+-            end = if (effect == 2 || effect == 3)
+-                color("qs_brightness_gradient_end_color", 0xff0000ff.toInt()) else null,
+-            track = if (enabled("qs_brightness_track_color_enabled"))
+-                color("qs_brightness_track_color", 0xff0000ff.toInt()) else null,
+-            effect = effect,
+-            glowIntensity = Settings.System.getIntForUser(resolver,
+-                "qs_brightness_glow_intensity", 60, UserHandle.USER_CURRENT).coerceIn(0, 100),
+-            neonTransparency = Settings.System.getIntForUser(resolver,
+-                "qs_brightness_neon_transparency", 78, UserHandle.USER_CURRENT).coerceIn(0, 100),
+-        )
+-    }
+-    val appearance = remember(context) { mutableStateOf(read()) }
+-    DisposableEffect(context) {
+-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+-            override fun onChange(selfChange: Boolean) { appearance.value = read() }
+-        }
+-        listOf(
+-            "qs_brightness_style", "qs_brightness_color_enabled", "qs_brightness_color",
+-            "qs_brightness_color_effect", "qs_brightness_glow_intensity", "qs_brightness_neon_transparency",
+-            "qs_brightness_gradient_enabled", "qs_brightness_gradient_end_color",
+-            "qs_brightness_track_color_enabled", "qs_brightness_track_color",
+-        ).forEach {
+-            resolver.registerContentObserver(
+-                Settings.System.getUriFor(it), false, observer, UserHandle.USER_ALL
+-            )
+-        }
+-        val receiver = object : BroadcastReceiver() {
+-            override fun onReceive(context: Context, intent: Intent) { appearance.value = read() }
+-        }
+-        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_SWITCHED))
+-        appearance.value = read()
+-        onDispose {
+-            resolver.unregisterContentObserver(observer)
+-            context.unregisterReceiver(receiver)
+-        }
+-    }
+-    return appearance.value
++    fun int(key: String, default: Int) = CurrentUserSettings.systemInt(context, key, default)
++    fun enabled(key: String) = int(key, 0) != 0
++    fun color(key: String, default: Int) = Color(int(key, default))
++    val fillEnabled = enabled("qs_brightness_color_enabled")
++    val configuredEffect = int("qs_brightness_color_effect", 0).coerceIn(0, 3)
++    val effect = if (configuredEffect == 0 && fillEnabled &&
++        enabled("qs_brightness_gradient_enabled")) 3 else configuredEffect
++    return BrightnessAppearance(
++        style = if (effect == 0) int("qs_brightness_style", 0).coerceIn(0, 7) else 0,
++        fill = if (fillEnabled || effect != 0) color("qs_brightness_color", 0xff6200ee.toInt()) else null,
++        end = if (effect == 2 || effect == 3)
++            color("qs_brightness_gradient_end_color", 0xff0000ff.toInt()) else null,
++        track = if (enabled("qs_brightness_track_color_enabled"))
++            color("qs_brightness_track_color", 0xff0000ff.toInt()) else null,
++        effect = effect,
++        glowIntensity = int("qs_brightness_glow_intensity", 60).coerceIn(0, 100),
++        neonTransparency = int("qs_brightness_neon_transparency", 78).coerceIn(0, 100),
++    )
+ }
+ 
+ /** Draw only the track; the surrounding composable retains its full gesture and icon area. */
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index d73c3c9b2..0cf50a068 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -276,6 +276,7 @@ import com.android.systemui.util.kotlin.pairwise
+ import androidx.compose.ui.text.style.TextOverflow
+ import com.android.systemui.util.printSection
+ import com.android.systemui.util.println
++import com.android.systemui.util.settings.CurrentUserSettings
+ import com.android.systemui.qs.pipeline.shared.TileSpec
+ import java.io.PrintWriter
+ import java.util.function.Consumer
+@@ -2431,39 +2432,14 @@ private data class QqsContentSettings(
+ 
+ @Composable
+ private fun rememberQqsContentSettings(): QqsContentSettings {
++    // Composed every time the shade opens: read through CurrentUserSettings, which keeps the
++    // values current itself, rather than reading and observing the settings on each entry.
+     val context = LocalContext.current
+-    val cr = remember { context.contentResolver }
+-
+-    fun readFlag(key: String): Boolean =
+-        Settings.System.getIntForUser(cr, key, 1, UserHandle.USER_CURRENT) != 0
+-
+-    fun readCurrent() =
+-        QqsContentSettings(
+-            showBrightness = readFlag(QQS_SHOW_BRIGHTNESS_SLIDER),
+-            showMedia = readFlag(QQS_SHOW_MEDIA),
+-        )
+-
+-    var state by remember { mutableStateOf(readCurrent()) }
+-
+-    DisposableEffect(Unit) {
+-        val observer =
+-            object : ContentObserver(null) {
+-                override fun onChange(selfChange: Boolean) {
+-                    context.mainExecutor.execute { state = readCurrent() }
+-                }
+-            }
+-        listOf(QQS_SHOW_BRIGHTNESS_SLIDER, QQS_SHOW_MEDIA).forEach {
+-            cr.registerContentObserver(
+-                Settings.System.getUriFor(it),
+-                false,
+-                observer,
+-                UserHandle.USER_ALL,
+-            )
+-        }
+-        onDispose { cr.unregisterContentObserver(observer) }
+-    }
+-
+-    return state
++    return QqsContentSettings(
++        showBrightness =
++            CurrentUserSettings.systemInt(context, QQS_SHOW_BRIGHTNESS_SLIDER, 1) != 0,
++        showMedia = CurrentUserSettings.systemInt(context, QQS_SHOW_MEDIA, 1) != 0,
++    )
+ }
+ 
+ private object ResIdTags {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/WifiStandardController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/WifiStandardController.kt
+index d258ef6c7..cd72871ba 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/WifiStandardController.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/WifiStandardController.kt
+@@ -23,9 +23,10 @@ import android.net.NetworkCapabilities
+ import android.net.NetworkRequest
+ import android.net.wifi.ScanResult
+ import android.net.wifi.WifiInfo
+-import android.os.UserHandle
+ import android.provider.Settings
+ 
++import com.android.systemui.util.settings.CurrentUserSettings
++
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.channels.awaitClose
+ import kotlinx.coroutines.flow.*
+@@ -89,11 +90,7 @@ object WifiStandardController {
+     }.distinctUntilChanged()
+ 
+     private fun isWifiStandardEnabled(context: Context): Boolean {
+-        return Settings.System.getIntForUser(
+-            context.contentResolver,
+-            Settings.System.WIFI_STANDARD_ICON,
+-            0,
+-            UserHandle.USER_CURRENT
+-        ) == 1
++        // Collected on the main thread each time the status bar icon view starts.
++        return CurrentUserSettings.systemInt(context, Settings.System.WIFI_STANDARD_ICON, 0) == 1
+     }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+index 5c46bb6b6..06c5010db 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+@@ -39,8 +39,6 @@ import android.annotation.SuppressLint;
+ import android.content.Context;
+ import android.graphics.Color;
+ import android.os.Handler;
+-import android.os.UserHandle;
+-import android.provider.Settings;
+ import android.util.Log;
+ import android.util.MathUtils;
+ import android.util.Pair;
+@@ -95,6 +93,7 @@ import com.android.systemui.statusbar.notification.stack.ViewState;
+ import com.android.systemui.statusbar.policy.ConfigurationController;
+ import com.android.systemui.statusbar.policy.KeyguardStateController;
+ import com.android.systemui.util.ScrimUtils;
++import com.android.systemui.util.settings.CurrentUserSettings;
+ import com.android.systemui.util.wakelock.DelayedWakeLock;
+ import com.android.systemui.util.wakelock.WakeLock;
+ import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor;
+@@ -1363,9 +1362,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+             }
+         }
+         if (mState == ScrimState.UNLOCKED) {
+-            final int transparency = Math.max(0, Math.min(100, Settings.System.getIntForUser(
+-                    mContext.getContentResolver(), "qs_background_transparency", 0,
+-                    UserHandle.USER_CURRENT)));
++            // This runs for every frame of a shade drag; a read for USER_CURRENT straight from
++            // Settings would be a binder transaction each time.
++            final int transparency = Math.max(0, Math.min(100, CurrentUserSettings.systemInt(
++                    mContext, "qs_background_transparency", 0)));
+             final float opacity = (100 - transparency) / 100f;
+             mBehindAlpha *= opacity;
+             mNotificationsAlpha *= opacity;
+diff --git a/packages/SystemUI/src/com/android/systemui/util/settings/CurrentUserSettings.kt b/packages/SystemUI/src/com/android/systemui/util/settings/CurrentUserSettings.kt
+new file mode 100644
+index 000000000..8f61c7332
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/util/settings/CurrentUserSettings.kt
+@@ -0,0 +1,108 @@
++/*
++ * Copyright (C) 2026 The RisingOS Android Project
++ * Licensed under the Apache License, Version 2.0.
++ */
++package com.android.systemui.util.settings
++
++import android.content.BroadcastReceiver
++import android.content.ContentResolver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.database.ContentObserver
++import android.net.Uri
++import android.os.Handler
++import android.os.HandlerThread
++import android.os.UserHandle
++import android.provider.Settings
++import androidx.compose.runtime.MutableState
++import androidx.compose.runtime.mutableStateOf
++import java.util.concurrent.ConcurrentHashMap
++
++/**
++ * Settings.System and Settings.Secure values of the current user, read once and then kept
++ * current by one observer per key.
++ *
++ * Settings.*.get*ForUser(..., UserHandle.USER_CURRENT) cannot use the client side settings
++ * cache: that cache only serves reads whose user id equals the caller's own, so each such
++ * read is a synchronous binder transaction to the settings provider. Code that runs for every
++ * frame of an animation, or every time a composable enters the composition, must not read
++ * that way on the main thread; it reads here instead.
++ *
++ * The values are held in snapshot state, so a composable that reads one is recomposed when
++ * the setting changes and needs no observer of its own.
++ */
++object CurrentUserSettings {
++    private const val SYSTEM = 0
++    private const val SECURE = 1
++
++    private class Entry(val table: Int, val name: String, val value: MutableState<String?>)
++
++    private val entries = ConcurrentHashMap<String, Entry>()
++    private val lock = Any()
++    private var resolver: ContentResolver? = null
++    private var handler: Handler? = null
++
++    /** Value of the Settings.System integer [name], or [def] when unset or not a number. */
++    @JvmStatic
++    fun systemInt(context: Context, name: String, def: Int): Int =
++        entry(context, SYSTEM, name).value.value?.toIntOrNull() ?: def
++
++    /** Value of the Settings.Secure integer [name], or [def] when unset or not a number. */
++    @JvmStatic
++    fun secureInt(context: Context, name: String, def: Int): Int =
++        entry(context, SECURE, name).value.value?.toIntOrNull() ?: def
++
++    private fun entry(context: Context, table: Int, name: String): Entry {
++        val key = if (table == SYSTEM) "system/$name" else "secure/$name"
++        entries[key]?.let { return it }
++        synchronized(lock) {
++            entries[key]?.let { return it }
++            val cr = start(context)
++            val created = Entry(table, name, mutableStateOf(read(cr, table, name)))
++            val uri: Uri =
++                if (table == SYSTEM) Settings.System.getUriFor(name)
++                else Settings.Secure.getUriFor(name)
++            cr.registerContentObserver(
++                uri,
++                false,
++                object : ContentObserver(handler) {
++                    override fun onChange(selfChange: Boolean) {
++                        created.value.value = read(cr, table, name)
++                    }
++                },
++                UserHandle.USER_ALL,
++            )
++            // The value may have changed between the read and the registration.
++            created.value.value = read(cr, table, name)
++            entries[key] = created
++            return created
++        }
++    }
++
++    private fun start(context: Context): ContentResolver {
++        resolver?.let { return it }
++        val app = context.applicationContext ?: context
++        val thread = HandlerThread("CurrentUserSettings").apply { start() }
++        val h = Handler(thread.looper)
++        val cr = app.contentResolver
++        app.registerReceiverForAllUsers(
++            object : BroadcastReceiver() {
++                override fun onReceive(context: Context, intent: Intent) {
++                    for (e in entries.values) e.value.value = read(cr, e.table, e.name)
++                }
++            },
++            IntentFilter(Intent.ACTION_USER_SWITCHED),
++            null,
++            h,
++            Context.RECEIVER_NOT_EXPORTED,
++        )
++        handler = h
++        resolver = cr
++        return cr
++    }
++
++    private fun read(cr: ContentResolver, table: Int, name: String): String? =
++        if (table == SYSTEM) Settings.System.getStringForUser(cr, name, UserHandle.USER_CURRENT)
++        else Settings.Secure.getStringForUser(cr, name, UserHandle.USER_CURRENT)
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt b/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt
+index 7e8a7d64f..a34bf65b9 100644
+--- a/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt
++++ b/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt
+@@ -18,8 +18,6 @@ package com.android.systemui.weather
+ import android.content.Context
+ import android.graphics.ColorMatrix
+ import android.graphics.ColorMatrixColorFilter
+-import android.os.UserHandle
+-import android.provider.Settings
+ import android.view.View
+ import android.widget.ImageView
+ import android.widget.TextView
+@@ -29,6 +27,7 @@ import org.omnirom.omnijaws.client.OmniJawsClient
+ import com.android.systemui.Dependency
+ import com.android.systemui.plugins.statusbar.StatusBarStateController
+ import com.android.systemui.res.R
++import com.android.systemui.util.settings.CurrentUserSettings
+ 
+ import kotlinx.coroutines.*
+ import kotlinx.coroutines.flow.*
+@@ -100,11 +99,12 @@ class WeatherViewController(
+         customClockWeatherCondition = getSecureSetting(CUSTOM_CLOCK_WEATHER_CONDITION),
+     )
+ 
++    // Polled on the main thread: read the observed copies, not the settings provider.
+     private fun getSystemSetting(setting: String, defaultValue: Int = 0) =
+-        Settings.System.getIntForUser(context.contentResolver, setting, defaultValue, UserHandle.USER_CURRENT) != 0
++        CurrentUserSettings.systemInt(context, setting, defaultValue) != 0
+ 
+     private fun getSecureSetting(setting: String, defaultValue: Int = 0) =
+-        Settings.Secure.getIntForUser(context.contentResolver, setting, defaultValue, UserHandle.USER_CURRENT) != 0
++        CurrentUserSettings.secureInt(context, setting, defaultValue) != 0
+ 
+     private fun applyWeatherSettings(settings: WeatherSettings) {
+         if (!settings.weatherEnabled) {
+-- 
+2.34.1
+
