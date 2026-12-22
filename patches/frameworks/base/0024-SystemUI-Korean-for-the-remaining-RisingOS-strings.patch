@@ -1,0 +1,422 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Tue, 22 Dec 2026 11:11:27 +0900
+Subject: [PATCH] SystemUI: Korean for the remaining RisingOS strings
+
+After the quick settings strings, 416 strings of the RisingOS specific
+resource files (custom_strings, lunaris_strings, cm_strings,
+edge_aurora_strings, kg_widgets_strings, lunaris_liquid_island_strings,
+quick_launch_strings, rising_stacks, ambient_peek) still had no Korean
+value, among them the labels of twelve tiles shown in the quick settings
+editor (Sound, Language, Compass, CPU Info, Refresh rate, Preferred
+network and others), the dynamic bar, the power menu and the status bar
+icon names.
+
+Add Korean for 385 of them. Brand names, units and abbreviations that
+read the same in Korean (NFC, MIDI, VPN, kB/s, 10 MB, On-The-Go,
+Edge Aurora and the like) are left to the default.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../res/values-ko/rising_qs_strings.xml       | 387 ++++++++++++++++++
+ 1 file changed, 387 insertions(+)
+
+diff --git a/packages/SystemUI/res/values-ko/rising_qs_strings.xml b/packages/SystemUI/res/values-ko/rising_qs_strings.xml
+index f5240973a..fbed1910b 100644
+--- a/packages/SystemUI/res/values-ko/rising_qs_strings.xml
++++ b/packages/SystemUI/res/values-ko/rising_qs_strings.xml
+@@ -258,4 +258,391 @@
+     <string name="quick_settings_brightness_unable_adjust_msg">상단 앱이 밝기를 제어하고 있어 밝기를 조절할 수 없습니다</string>
+     <string name="quick_settings_sound_silent">무음</string>
+     <string name="quick_settings_sound_vibrate">진동</string>
++
++    <!-- 빠른 설정 밖의 RisingOS 고유 문자열(상태 표시줄, 다이내믹 바, 전원 메뉴, 잠금 화면 등) -->
++    <string name="ambient_peek_hidden">알림 숨겨짐</string>
++    <string name="accessory_popup_connected">연결됨</string>
++    <string name="accessory_popup_charging">충전 중</string>
++    <string name="accessory_popup_fully_charged">충전 완료</string>
++    <string name="accessory_popup_battery_low">배터리 부족</string>
++    <string name="accessory_popup_connecting">연결 중\u2026</string>
++    <string name="accessory_popup_pairing_failed">연결할 수 없음 \u00b7 탭하여 다시 시도</string>
++    <string name="accessory_popup_bluetooth_disabled">탭하여 블루투스 켜기</string>
++    <string name="qs_section_edit_title">빠른 설정 맞춤설정</string>
++    <string name="qs_section_edit_description">길게 눌러 드래그하면 섹션 순서를 바꿀 수 있습니다. 눈 아이콘을 탭하면 섹션을 표시하거나 숨깁니다.</string>
++    <string name="qs_section_reset">기본값으로 초기화</string>
++    <string name="quick_settings_brightness_label">밝기</string>
++    <string name="flashlight_strength_title">손전등 밝기</string>
++    <string name="face_unlock_recognizing">얼굴 인식 중\u2026</string>
++    <string name="empty_shade_all_clear">모두 확인했어요</string>
++    <string name="empty_shade_breathe">잠시 숨을 고르세요</string>
++    <string name="empty_shade_break">잠깐 쉬어 갈 시간이에요</string>
++    <string name="empty_shade_enjoy_day">즐거운 하루 보내세요</string>
++    <string name="empty_shade_quiet_moment">잠시 조용한 시간이에요</string>
++    <string name="empty_shade_nothing_waiting">기다리는 알림이 없어요</string>
++    <string name="empty_shade_nice_and_clear">깔끔하게 비었어요</string>
++    <string name="status_bar_call_strength">통화 신호 세기</string>
++    <string name="status_bar_data_saver">데이터 절약 모드</string>
++    <string name="status_bar_roaming">로밍 표시</string>
++    <string name="status_bar_hd_calling">HD 통화(VoLTE/VoNR)</string>
++    <string name="status_bar_vowifi">Wi-Fi 통화(VoWiFi)</string>
++    <string name="data_disabled_icon_title">데이터 사용 중지 아이콘</string>
++    <string name="show_fourg_icon_title">4G 아이콘</string>
++    <string name="wifi_standard_icon_title">Wi-Fi 표준</string>
++    <string name="mic_camera_privacy_indicator_title">마이크 및 카메라 개인 정보 보호 표시</string>
++    <string name="location_privacy_indicator_title">위치 개인 정보 보호 표시</string>
++    <string name="projection_privacy_indicator_title">미디어 프로젝션 개인 정보 보호 표시</string>
++    <string name="enable_fiveg">5G 사용</string>
++    <string name="quick_settings_sound_label">소리</string>
++    <string name="quick_settings_sound_ring">벨소리</string>
++    <string name="quick_settings_sound_mute">음소거</string>
++    <string name="qs_data_switch_label">데이터 SIM 전환</string>
++    <string name="quick_settings_volume_panel_label">볼륨 패널</string>
++    <string name="quick_settings_locale_label">언어</string>
++    <string name="quick_settings_locale_more_locales_toast">먼저 언어를 두 개 이상 설정하세요</string>
++    <string name="quick_settings_preferred_network_label">기본 네트워크</string>
++    <string name="quick_settings_preferred_network_unsupported">지원되지 않음</string>
++    <string name="refresh_rate_tile_label">화면 재생률</string>
++    <string name="refresh_rate_unknown">알 수 없음</string>
++    <string name="auto_mode_label">자동</string>
++    <string name="quick_settings_compass_label">나침반</string>
++    <string name="quick_settings_compass_init">초기화 중\u2026</string>
++    <string name="quick_settings_compass_NE">북동</string>
++    <string name="quick_settings_compass_SE">남동</string>
++    <string name="quick_settings_compass_SW">남서</string>
++    <string name="quick_settings_compass_NW">북서</string>
++    <string name="screenshot_long_press">길게 누르기 - 선택 영역</string>
++    <string name="quick_settings_cpuinfo_label">CPU 정보</string>
++    <string name="quick_settings_fpsinfo_label">FPS 정보</string>
++    <string name="vpn_tethering_label">VPN 테더링</string>
++    <string name="vpn_tethering_changed_off">VPN 테더링이 꺼졌습니다.</string>
++    <string name="vpn_tethering_changed_on">VPN 테더링이 켜졌습니다.</string>
++    <string name="keyguard_indication_dash_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • Dash 충전 중(완충까지 <xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g>)</string>
++    <string name="keyguard_plugged_in_dash_charging"><xliff:g id="percentage">%s</xliff:g> • Dash 충전 중</string>
++    <string name="keyguard_indication_warp_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • Warp 충전 중(완충까지 <xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g>)</string>
++    <string name="keyguard_plugged_in_warp_charging"><xliff:g id="percentage">%s</xliff:g> • Warp 충전 중</string>
++    <string name="keyguard_indication_vooc_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • VOOC 충전 중(완충까지 <xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g>)</string>
++    <string name="keyguard_plugged_in_vooc_charging"><xliff:g id="percentage">%s</xliff:g> • VOOC 충전 중</string>
++    <string name="keyguard_indication_turbo_power_time"><xliff:g id="percentage">%2$s</xliff:g> • 터보 충전 중(완충까지 <xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g>)</string>
++    <string name="keyguard_plugged_in_turbo_charging"><xliff:g id="percentage">%s</xliff:g> • 터보 충전 중</string>
++    <string name="quick_settings_smart_pixels_label">스마트 픽셀</string>
++    <string name="quick_settings_smart_pixels_on">켜짐</string>
++    <string name="quick_settings_smart_pixels_off">꺼짐</string>
++    <string name="smart_pixels_percent_label">픽셀 비율</string>
++    <string name="usb_mode_picker_title">USB 모드 선택</string>
++    <string name="usb_mode_file_transfer">파일 전송</string>
++    <string name="usb_mode_tethering">USB 테더링</string>
++    <string name="usb_mode_photo_transfer">사진 및 동영상 전송</string>
++    <string name="usb_mode_webcam">USB 웹캠</string>
++    <string name="usb_mode_charging_only">충전만</string>
++    <string name="usb_charging_status">USB 충전 사용 중</string>
++    <string name="reevaluating_system_theme">시스템 테마를 다시 적용하는 중입니다. 잠시 기다려 주세요</string>
++    <string name="weather_condition_clouds">흐림</string>
++    <string name="weather_condition_rain">비</string>
++    <string name="weather_condition_clear">맑음</string>
++    <string name="weather_condition_storm">폭풍</string>
++    <string name="weather_condition_snow">눈</string>
++    <string name="weather_condition_wind">바람</string>
++    <string name="weather_condition_mist">안개</string>
++    <string name="omnijaws_service_error">날씨 데이터를 불러오는 중 오류 발생</string>
++    <string name="omnijaws_service_unknown">날씨 데이터 없음</string>
++    <string name="omnijaws_label_default">날씨</string>
++    <string name="ax_dynamic_bar_timer">타이머</string>
++    <string name="ax_dynamic_bar_stopwatch">스톱워치</string>
++    <string name="ax_dynamic_bar_alarm">알람</string>
++    <string name="ax_dynamic_bar_flashlight">손전등</string>
++    <string name="ax_dynamic_bar_hotspot">핫스팟</string>
++    <string name="ax_dynamic_bar_hotspot_active">핫스팟 사용 중</string>
++    <string name="ax_dynamic_bar_vpn_active">VPN 사용 중</string>
++    <string name="ax_dynamic_bar_screen_recording">화면 녹화</string>
++    <string name="ax_dynamic_bar_now_playing">지금 재생 중</string>
++    <string name="ax_dynamic_bar_sound_mode">소리 모드</string>
++    <string name="ax_dynamic_bar_charging">충전 중</string>
++    <string name="ax_dynamic_bar_wireless">무선</string>
++    <string name="ax_dynamic_bar_saver">절전</string>
++    <string name="ax_dynamic_bar_music">음악</string>
++    <string name="ax_dynamic_bar_copied">복사됨</string>
++    <string name="ax_dynamic_bar_copied_feedback">복사했습니다!</string>
++    <string name="ax_dynamic_bar_image_copied">이미지 복사됨</string>
++    <string name="ax_dynamic_bar_copy_image">이미지 복사</string>
++    <string name="ax_dynamic_bar_clipboard_image_desc">클립보드 이미지</string>
++    <string name="ax_dynamic_bar_image">이미지</string>
++    <string name="ax_dynamic_bar_dismiss">닫기</string>
++    <string name="ax_dynamic_bar_open">열기</string>
++    <string name="ax_dynamic_bar_stop">중지</string>
++    <string name="ax_dynamic_bar_stop_recording">녹화 중지</string>
++    <string name="ax_dynamic_bar_reset">초기화</string>
++    <string name="ax_dynamic_bar_clear_all">모두 지우기</string>
++    <string name="ax_dynamic_bar_show_more">더보기</string>
++    <string name="ax_dynamic_bar_show_less">간략히 보기</string>
++    <string name="ax_dynamic_bar_play">재생</string>
++    <string name="ax_dynamic_bar_pause">일시중지</string>
++    <string name="ax_dynamic_bar_paused">일시중지됨</string>
++    <string name="ax_dynamic_bar_saved">저장됨</string>
++    <string name="ax_dynamic_bar_recording">녹화 중</string>
++    <string name="ax_dynamic_bar_done">완료</string>
++    <string name="ax_dynamic_bar_ringing">벨 울리는 중</string>
++    <string name="ax_dynamic_bar_running">실행 중</string>
++    <string name="ax_dynamic_bar_on">켜짐</string>
++    <string name="ax_dynamic_bar_recents">최근 앱</string>
++    <string name="ax_dynamic_bar_kill_app">앱 종료</string>
++    <string name="ax_dynamic_bar_unlocked">잠금 해제됨</string>
++    <string name="ax_dynamic_bar_device_unlocked">기기 잠금 해제됨</string>
++    <string name="ax_dynamic_bar_progress">진행 상황</string>
++    <string name="ax_dynamic_bar_casting_to">전송 대상</string>
++    <string name="ax_dynamic_bar_camera_mic">카메라 및 마이크</string>
++    <string name="ax_dynamic_bar_camera">카메라</string>
++    <string name="ax_dynamic_bar_microphone">마이크</string>
++    <string name="ax_dynamic_bar_camera_mic_short">카메라·마이크</string>
++    <string name="ax_dynamic_bar_hotspot_devices">기기 <xliff:g id="count" example="3">%d</xliff:g>대</string>
++    <string name="ax_dynamic_bar_wireless_charging">무선 충전</string>
++    <string name="ax_dynamic_bar_until_full">후 완충</string>
++    <string name="ax_dynamic_bar_battery_saver">절전 모드</string>
++    <string name="ax_dynamic_bar_incoming_call">수신 전화</string>
++    <string name="ax_dynamic_bar_connected">연결됨</string>
++    <string name="ax_dynamic_bar_disconnect">연결 해제</string>
++    <string name="ax_dynamic_bar_no_devices">기기 없음</string>
++    <string name="ax_dynamic_bar_one_device_connected">기기 1대 연결됨</string>
++    <string name="ax_dynamic_bar_devices_connected">기기 <xliff:g id="count" example="3">%d</xliff:g>대 연결됨</string>
++    <string name="ax_dynamic_bar_vpn_connected">VPN 연결됨</string>
++    <string name="ax_dynamic_bar_secured">보호됨</string>
++    <string name="ax_dynamic_bar_connecting">연결 중\u2026</string>
++    <string name="ax_dynamic_bar_one_device">기기 1대</string>
++    <string name="ax_dynamic_bar_bluetooth_device">블루투스 기기</string>
++    <string name="ax_dynamic_bar_left_earbud">왼쪽 이어버드</string>
++    <string name="ax_dynamic_bar_right_earbud">오른쪽 이어버드</string>
++    <string name="ax_dynamic_bar_earbuds_case">케이스</string>
++    <string name="ax_dynamic_bar_apps_count">앱 <xliff:g id="count" example="2">%d</xliff:g>개</string>
++    <string name="ax_dynamic_bar_just_now">방금</string>
++    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>분 전</string>
++    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>시간 전</string>
++    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g>일 전</string>
++    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>주 전</string>
++    <string name="ax_dynamic_bar_resume">재개</string>
++    <string name="ax_dynamic_bar_clipboard">클립보드</string>
++    <string name="ax_dynamic_bar_previous">이전</string>
++    <string name="ax_dynamic_bar_next">다음</string>
++    <string name="ax_dynamic_bar_shuffle">셔플</string>
++    <string name="ax_dynamic_bar_output">출력</string>
++    <string name="ax_dynamic_bar_rec_short">녹화</string>
++    <string name="ax_dynamic_bar_cast_short">전송</string>
++    <string name="ax_dynamic_bar_active">사용 중</string>
++    <string name="ax_dynamic_bar_biometric">생체 인식</string>
++    <string name="ax_dynamic_bar_trust">신뢰</string>
++    <string name="ax_dynamic_bar_alignment">정렬</string>
++    <string name="ax_dynamic_bar_cam_short">카메라</string>
++    <string name="ax_dynamic_bar_mic_short">마이크</string>
++    <string name="ax_dynamic_bar_recent_apps">최근 앱</string>
++    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g>개 실행 중</string>
++    <string name="ax_dynamic_bar_sports_final">종료</string>
++    <string name="ax_dynamic_bar_sports_halftime">하프타임</string>
++    <string name="ax_dynamic_bar_sports_upcoming">예정</string>
++    <string name="quick_settings_screenshot_label">스크린샷</string>
++    <string name="screenshot_lens_label">렌즈</string>
++    <string name="onthego_notif_ticker">On-The-Go 활성화됨</string>
++    <string name="onthego_notif_title">On-The-Go 사용 중</string>
++    <string name="onthego_notif_stop">중지</string>
++    <string name="onthego_notif_options">옵션</string>
++    <string name="onthego_notif_error">On-The-Go를 시작할 수 없음</string>
++    <string name="onthego_notif_restart">On-The-Go 다시 시작</string>
++    <string name="onthego_notif_camera_changed">카메라 모드 변경됨</string>
++    <string name="onthego_service_toggle">서비스 자동 다시 시작</string>
++    <string name="onthego_channel_name">기본</string>
++    <string name="onthego_opacity_title">카메라 불투명도</string>
++    <string name="onthego_restart_title">카메라 전환 시 다시 시작</string>
++    <string name="onthego_restart_summary">카메라가 바뀌면 미리보기를 잠시 다시 시작합니다</string>
++    <string name="onthego_front_camera_title">전면 카메라</string>
++    <string name="onthego_front_camera_summary">후면 카메라 대신 전면 카메라 사용</string>
++    <string name="quick_settings_memory_cleaned_toast">메모리 정리됨</string>
++    <string name="screenshot_save_to_storage_label">저장공간에 저장</string>
++    <string name="accessibility_assistant_button">AI 어시스턴트</string>
++    <string name="force_stop_dlg_title">강제 종료하시겠습니까?</string>
++    <string name="force_stop_dlg_text">앱을 강제 종료하면 예기치 않은 오류가 발생할 수 있습니다.</string>
++    <string name="app_volume_panel_title">앱 볼륨</string>
++    <string name="app_volume_panel_subtitle_idle">오디오를 재생 중인 앱별로 볼륨을 조절합니다</string>
++    <string name="app_volume_panel_empty">지금 오디오를 재생 중인 앱이 없습니다</string>
++    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g>퍼센트</string>
++    <string name="dynamic_island_event_charging">충전 중</string>
++    <string name="dynamic_island_event_wireless_charging">무선 충전</string>
++    <string name="dynamic_island_event_battery_saver">절전 모드</string>
++    <string name="dynamic_island_event_unlocked">잠금 해제됨</string>
++    <string name="dynamic_island_event_disconnect">연결 해제</string>
++    <string name="dynamic_island_bluetooth_left_earbud">왼쪽 이어버드</string>
++    <string name="dynamic_island_bluetooth_right_earbud">오른쪽 이어버드</string>
++    <string name="dynamic_island_bluetooth_case">케이스</string>
++    <string name="dynamic_island_event_hotspot">핫스팟</string>
++    <string name="dynamic_island_event_connected_devices">연결된 기기: %1$d</string>
++    <string name="dynamic_island_event_connected">연결됨</string>
++    <string name="dynamic_island_event_connecting">연결 중</string>
++    <string name="dynamic_island_event_ring">벨소리</string>
++    <string name="dynamic_island_event_vibrate">진동</string>
++    <string name="dynamic_island_event_silent">무음</string>
++    <string name="dynamic_island_event_clipboard">클립보드</string>
++    <string name="dynamic_island_event_open">열기</string>
++    <string name="dynamic_island_event_call">통화</string>
++    <string name="dynamic_island_event_timer">타이머</string>
++    <string name="dynamic_island_event_recording">오디오 녹음</string>
++    <string name="dynamic_island_event_recent_apps">최근 앱</string>
++    <string name="dynamic_island_event_paused">일시중지됨</string>
++    <string name="dynamic_island_event_saved">저장됨</string>
++    <string name="screenrecord_keep_screen_awake_label">화면 켜짐 유지</string>
++    <string name="screenrecord_camera_unavailable">셀카 카메라를 사용할 수 없습니다. 화면 녹화는 계속됩니다.</string>
++    <string name="screenrecord_camera_preview">셀카 카메라 미리보기입니다. 드래그하여 이동하세요.</string>
++    <string name="screenrecord_camera_hint">셀카 카메라를 드래그하여 이동하세요</string>
++    <string name="ax_qs_settings_gradient_auto_style_light_deep_primary">밝은 기본 색상에서 진한 기본 색상으로</string>
++    <string name="ax_qs_settings_gradient_auto_style_primary_secondary">기본 색상에서 보조 색상으로</string>
++    <string name="lunaris_arc_flashlight_on">손전등: 켜짐</string>
++    <string name="lunaris_arc_flashlight_off">손전등: 꺼짐</string>
++    <string name="lunaris_arc_flashlight_hint">위나 아래로 스와이프하여 조절</string>
++    <string name="screenrecord_bitrate_high">높음</string>
++    <string name="screenrecord_bitrate_medium">중간</string>
++    <string name="screenrecord_bitrate_low">낮음</string>
++    <string name="screenrecord_time_unlimited">제한 없음</string>
++    <string name="screenrecord_time_5min">5분</string>
++    <string name="screenrecord_time_10min">10분</string>
++    <string name="screenrecord_time_30min">30분</string>
++    <string name="screenrecord_time_60min">60분</string>
++    <string name="screenrecord_size_unlimited">제한 없음</string>
++    <string name="lunaris_qs_ringer_dnd_on">방해 금지 모드 켜기</string>
++    <string name="lunaris_qs_ringer_dnd_off">방해 금지 모드 끄기</string>
++    <string name="status_bar_fiveg_sa_icon_default">기본(5G SA)</string>
++    <string name="smartspace_content_desc">한눈에 보기</string>
++    <string name="smartspace_flight_qr_code">QR 코드</string>
++    <string name="usage_data">사용</string>
++    <string name="usage_data_weekly">이번 주 사용</string>
++    <string name="usage_data_default_suffix">데이터</string>
++    <string name="drag_to_add_tiles">길게 눌러 드래그하여 타일 추가</string>
++    <string name="drag_to_rearrange_tiles">길게 눌러 드래그하여 타일 재정렬</string>
++    <string name="drag_to_remove_tiles">여기로 드래그하여 삭제</string>
++    <string name="drag_to_remove_disabled">타일이 <xliff:g id="min_num_tiles" example="6">%1$d</xliff:g>개 이상 필요합니다</string>
++    <string name="accessibilit_qs_edit_tile_add_move_invalid_position">위치가 잘못되었습니다.</string>
++    <string name="accessibility_qs_edit_tile_add_action">마지막 위치에 타일 추가</string>
++    <string name="accessibility_qs_edit_tile_add_to_position"><xliff:g id="position" example="5">%1$d</xliff:g>번 위치에 추가</string>
++    <string name="accessibility_qs_edit_tile_move_to_position"><xliff:g id="position" example="5">%1$d</xliff:g>번 위치로 이동</string>
++    <string name="accessibility_qs_edit_tile_start_add">원하는 위치에 타일 추가</string>
++    <string name="accessibility_qs_edit_tile_start_move">타일 이동</string>
++    <string name="build_number_copy_toast">빌드 번호가 클립보드에 복사되었습니다.</string>
++    <string name="screenrecord_toolbar_settings">화면 녹화 설정</string>
++    <string name="screenrecord_advanced_options">고급 옵션</string>
++    <string name="screenrecord_settings_while_recording">설정을 바꾸려면 녹화를 중지하세요.</string>
++    <string name="screenrecord_default_limit">기본값(%1$s)</string>
++    <string name="smartspace_extras_weather_forecast">일기 예보</string>
++    <string name="smartspace_extras_bluetooth_device">블루투스 기기</string>
++    <string name="smartspace_extras_bluetooth_connected">연결됨</string>
++    <string name="smartspace_extras_bluetooth_case_battery">케이스 %1$d%%</string>
++    <string name="smartspace_extras_bluetooth_charging">%1$s(충전 중)</string>
++    <string name="smartspace_extras_morning">좋은 아침이에요</string>
++    <string name="smartspace_extras_afternoon">좋은 오후예요</string>
++    <string name="smartspace_extras_evening">좋은 저녁이에요</string>
++    <string name="smartspace_extras_night">편안한 밤 되세요</string>
++    <string name="smartspace_extras_torch_on">손전등이 켜져 있습니다</string>
++    <string name="smartspace_extras_torch_off_action">탭하여 끄기</string>
++    <string name="smartspace_extras_next_alarm">다음 알람</string>
++    <string name="smartspace_extras_charging">충전 중</string>
++    <string name="smartspace_extras_low_battery">배터리 부족</string>
++    <string name="smartspace_extras_event_now">지금 진행 중</string>
++    <string name="smartspace_extras_event_untitled">캘린더 일정</string>
++    <string name="now_playing_lyrics">가사</string>
++    <string name="now_playing_hide_lyrics">가사 숨기기</string>
++    <string name="now_playing_previous">이전 트랙</string>
++    <string name="now_playing_next">다음 트랙</string>
++    <string name="now_playing_pause">일시중지</string>
++    <string name="now_playing_play">재생</string>
++    <string name="now_playing_show_volume">볼륨 표시</string>
++    <string name="now_playing_hide_volume">볼륨 숨기기</string>
++    <string name="edge_aurora_peek_hint">탭하여 열기 · 스와이프하여 지우기</string>
++    <string name="edge_aurora_peek_app">%1$s 알림 미리 보기</string>
++    <string name="edge_aurora_expand">펼치기</string>
++    <string name="edge_aurora_reply">답장</string>
++    <string name="edge_aurora_reply_hint">답장…</string>
++    <string name="edge_aurora_reply_failed">보낼 수 없습니다. 답장은 저장되었으니 다시 시도하거나 앱을 여세요.</string>
++    <string name="edge_aurora_send">보내기</string>
++    <string name="edge_aurora_collapse">접기</string>
++    <string name="edge_aurora_clear">지우기</string>
++    <string name="edge_aurora_open_app">앱 열기</string>
++    <string name="edge_aurora_float">플로팅</string>
++    <string name="edge_aurora_unlock">잠금 해제하여 읽기</string>
++    <string name="edge_aurora_attachment">첨부파일</string>
++    <string name="camera">카메라</string>
++    <string name="clock_timer">시계/타이머</string>
++    <string name="calculator">계산기</string>
++    <string name="gallery">갤러리</string>
++    <string name="no_default_app_found">기본 %1$s 앱을 찾을 수 없음</string>
++    <string name="weather_data_unavailable">데이터 없음</string>
++    <string name="quick_settings_data_label">모바일 데이터</string>
++    <string name="quick_settings_ringer_label">벨소리 모드</string>
++    <string name="torch_active">손전등 켜짐</string>
++    <string name="google_wallet">Google 월렛</string>
++    <string name="lockscreen_notification_stack_expand">알림 펼치기</string>
++    <string name="lockscreen_notification_stack_collapse">알림 접기</string>
++    <string name="liquid_island_contents_hidden">내용 숨김</string>
++    <string name="liquid_island_reply_hint">메시지</string>
++    <string name="liquid_island_answer">받기</string>
++    <string name="liquid_island_decline">거절</string>
++    <string name="liquid_island_hang_up">끊기</string>
++    <string name="liquid_island_pane_title"><xliff:g id="app" example="Messages">%1$s</xliff:g> 알림</string>
++    <string name="liquid_island_accessibility_expand">알림 표시</string>
++    <string name="liquid_island_accessibility_open">앱 열기</string>
++    <string name="liquid_island_accessibility_dismiss">숨기기</string>
++    <string name="disable_stacked_mobile_icons_title">통합 데이터 아이콘 사용 안함</string>
++    <string name="status_bar_small_network_type_title">작은 네트워크 유형 아이콘</string>
++    <string name="fourg_icon_title">4G 아이콘</string>
++    <string name="fiveg_for_fourg_icon_title">4G 대신 5G 표시</string>
++    <string name="status_bar_fiveg_sa_icon_title">5G 표시</string>
++    <string name="accessibility_next_alarm">다음 알람: %s</string>
++    <string name="accessibility_smartspace_page">%2$d페이지 중 %1$d페이지</string>
++    <string name="smartspace_role_desc">보기</string>
++    <string name="power_menu_options">전원 옵션</string>
++    <string name="power_menu_choice_systemui">SystemUI 다시 시작</string>
++    <string name="power_menu_choice_systemui_description">빠름 — UI만 다시 시작합니다</string>
++    <string name="power_menu_choice_system">기기 다시 시작</string>
++    <string name="power_menu_choice_system_description">전체 재부팅</string>
++    <string name="power_menu_choice_recovery">리커버리로 재부팅</string>
++    <string name="power_menu_choice_recovery_description">리커버리 모드로 바로 부팅합니다</string>
++    <string name="power_menu_choice_bootloader">부트로더로 재부팅</string>
++    <string name="power_menu_choice_bootloader_description">부트로더 모드로 부팅합니다</string>
++    <string name="power_menu_choice_fastboot">Fastbootd로 재부팅</string>
++    <string name="power_menu_choice_fastboot_description">fastbootd 모드로 부팅합니다</string>
++    <string name="power_menu_choice_download">다운로드 모드로 재부팅</string>
++    <string name="power_menu_choice_download_description">다운로드 모드로 부팅합니다</string>
++    <string name="power_menu_restart_options">다시 시작 옵션</string>
++    <string name="power_menu_more_actions">추가 작업</string>
++    <string name="power_menu_slide_to_power_off">밀어서 전원 끄기</string>
++    <string name="power_menu_slide_to_recovery">밀어서 리커버리</string>
++    <string name="power_menu_slide_to_bootloader">밀어서 부트로더</string>
++    <string name="power_menu_slide_to_restart">밀어서 다시 시작</string>
++    <string name="power_menu_slide_up">위로 밀기: %1$s</string>
++    <string name="power_menu_slide_down">아래로 밀기: %1$s</string>
++    <string name="qs_preferred_network_label">기본 네트워크</string>
++    <string name="qs_preferred_network_unsupported">지원되지 않음</string>
++    <string name="screenrecord_delete_label">삭제</string>
++    <string name="screenrecord_delete_description">화면 녹화가 삭제됨</string>
++    <string name="status_bar_settings_network_speed">인터넷 속도</string>
++    <string name="ax_dynamic_bar_call">통화</string>
++    <string name="ax_dynamic_bar_notification">알림</string>
++    <string name="ax_dynamic_bar_sensitive_content">민감한 콘텐츠</string>
++    <string name="quick_settings_sleep_mode_label">수면 모드</string>
++    <string name="status_bar_wifi_standard">Wi-Fi 표준</string>
++    <string name="essential_notifications_title">필수 알림</string>
++    <string name="essential_notifications_summary">중요한 메시지와 알림</string>
++    <string name="dynamic_island_charging_current">전류</string>
++    <string name="dynamic_island_charging_power">전력</string>
++    <string name="dynamic_island_charging_voltage">전압</string>
++    <string name="dynamic_island_charging_temperature">온도</string>
++    <string name="dynamic_island_event_sound">소리 모드</string>
++    <string name="dynamic_island_incoming_call">수신 전화</string>
++    <string name="dynamic_island_open_call">통화 열기</string>
++    <string name="lockscreen_app_shortcut_start">잠금 화면 앱 1</string>
++    <string name="lockscreen_app_shortcut_end">잠금 화면 앱 2</string>
++    <string name="lockscreen_app_open"><xliff:g id="app_name" example="Calculator">%1$s</xliff:g> 열기</string>
++    <string name="lockscreen_app_unlock_to_open">잠금 해제하여 <xliff:g id="app_name" example="Calculator">%1$s</xliff:g> 열기</string>
++    <string name="fingerprint_ql_guide_glide_message">아이콘으로 밀고 손을 떼면 실행됩니다</string>
++    <string name="fingerprint_ql_guide_down_to_edit_message">아래로 밀어 메뉴 편집</string>
++    <string name="fingerprint_ql_edit_message">손을 떼면 메뉴를 편집합니다</string>
++    <string name="fingerprint_ql_recommend_message">기능이나 앱을 빠르게 실행</string>
++    <string name="fingerprint_ql_recommend_sub_message">빈 아이콘으로 밀고 손을 떼면 빠른 실행에 기능이나 앱을 추가합니다.</string>
++    <string name="fingerprint_ql_setting_edit_title">빠른 실행 메뉴 편집</string>
++    <string name="rising_stacks_all">전체</string>
++    <string name="rising_stacks_show_all">잠금 화면 알림 모두 표시</string>
++    <string name="rising_stacks_app_description">%1$s, 알림 %2$d개</string>
+ </resources>
+-- 
+2.34.1
+
