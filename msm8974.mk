@@ -111,6 +111,14 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.evolution.glass_low_end=true
 
+# The panel backlight belongs to the lights HAL (sysfs_leds). drm_hwcomposer would otherwise
+# look through /sys/class/backlight at start to drive it as well and to switch bl_power with
+# the display power mode; sepolicy refuses that (avc: denied { read } ... name="backlight"
+# scontext=hal_graphics_composer_default at every boot). Tell it not to look, so one owner
+# drives the backlight and nothing is denied.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.hwc.drm.sysfs_backlight=0
+
 # (max_graphics 540x960 was tried and reverted: the boot animation layer then covered only the
 # top-left quarter of the panel and drm_hwcomposer rejected planes. The real CPU hog was the
 # shader-cache priming below.)

@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Tue, 22 Dec 2026 11:37:19 +0900
+Subject: [PATCH] drm_hwcomposer: let a device keep the backlight for its
+ lights HAL
+
+HwcDisplay::Init() looks through /sys/class/backlight and takes the first
+backlight it finds, to offer display brightness through the composer and
+to switch bl_power with the display power mode. On a device whose lights
+HAL drives the panel backlight this gives it two owners, and where
+sepolicy keeps the composer away from those nodes the lookup is denied at
+every boot:
+
+  avc: denied { read } for comm="android.hardwar" name="backlight"
+  dev="sysfs" scontext=u:r:hal_graphics_composer_default:s0
+  tcontext=u:object_r:sysfs:s0 tclass=dir
+
+Add ro.vendor.hwc.drm.sysfs_backlight (default 1, unchanged behaviour). A
+device sets it to 0 to skip the lookup.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Change-Id: If0a063a1b85aa18494b2b41ed595817edd18da97
+---
+ hwc/HwcDisplay.cpp   | 8 ++++++--
+ utils/properties.cpp | 9 +++++++++
+ utils/properties.h   | 1 +
+ 3 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/hwc/HwcDisplay.cpp b/hwc/HwcDisplay.cpp
+index 4ae1e04..7bb8307 100644
+--- a/hwc/HwcDisplay.cpp
++++ b/hwc/HwcDisplay.cpp
+@@ -726,8 +726,12 @@ bool HwcDisplay::Init() {
+     }
+ #endif
+ 
+-    // Attempt to initialize backlight
+-    auto backlights = SysfsBacklightController::EnumerateBacklights();
++    // Attempt to initialize backlight, unless the device keeps it for the
++    // lights HAL
++    std::set<std::string> backlights;
++    if (Properties::UseSysfsBacklight()) {
++      backlights = SysfsBacklightController::EnumerateBacklights();
++    }
+     for (const auto &name : backlights) {
+       // TODO(seanpaul): logic to associate backlight with connector
+       backlight_controller_ = SysfsBacklightController::CreateInstanceFromName(
+diff --git a/utils/properties.cpp b/utils/properties.cpp
+index c44e26f..c2de6d0 100644
+--- a/utils/properties.cpp
++++ b/utils/properties.cpp
+@@ -128,6 +128,15 @@ auto Properties::EnableVirtualDisplay() -> bool {
+   return (property_get_bool("vendor.hwc.drm.enable_virtual_display", 0) != 0);
+ }
+ 
++/**
++ * Whether the composer may take a backlight from /sys/class/backlight and offer
++ * display brightness itself. A device whose lights HAL owns the panel backlight
++ * sets this to 0, so that only one of the two drives it.
++ */
++auto Properties::UseSysfsBacklight() -> bool {
++  return (property_get_bool("ro.vendor.hwc.drm.sysfs_backlight", 1) != 0);
++}
++
+ auto Properties::ForcedHolePunchingEnabled() -> bool {
+   return (property_get_bool("ro.surface_flinger.force_hole_punch", 0) != 0);
+ }
+diff --git a/utils/properties.h b/utils/properties.h
+index e8f3b0f..5006277 100644
+--- a/utils/properties.h
++++ b/utils/properties.h
+@@ -41,6 +41,7 @@ class Properties {
+   static auto ForcedHolePunchingEnabled() -> bool;
+   static auto ForceP3Support() -> bool;
+   static auto UseConfigGroups() -> bool;
++  static auto UseSysfsBacklight() -> bool;
+ };
+ 
+ }  // namespace android::drm_hwcomposer
+-- 
+2.34.1
+
