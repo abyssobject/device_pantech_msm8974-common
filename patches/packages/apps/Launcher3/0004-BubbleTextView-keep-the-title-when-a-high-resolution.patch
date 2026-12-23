@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 24 Dec 2026 07:48:34 +0900
+Subject: [PATCH] BubbleTextView: keep the title when a high resolution icon
+ arrives
+
+Setting the same title again dropped the text layout and, through
+checkForEllipsis, requested a layout of the whole all apps list (11 requests
+on the first drawer open after a launcher start).
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+---
+ src/com/android/launcher3/BubbleTextView.java | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index 1ecb24f..a9e24e5 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -765,7 +765,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+ 
+     private void applyLabel(@Nullable CharSequence label, @Nullable CharSequence contentDescription,
+             boolean isTextWithArchivingIcon, boolean isItemDisabled) {
+-        if (mShouldShowLabel && label != null) {
++        // A high resolution icon arriving for an item does not change its title. Setting the
++        // same title again would drop the text layout and request a layout of the whole list.
++        boolean isTitleShown = mHighResUpdateInProgress && !isTextWithArchivingIcon
++                && TextUtils.equals(label, mLastOriginalText)
++                && TextUtils.equals(getText(), mLastModifiedText);
++        if (mShouldShowLabel && label != null && !isTitleShown) {
+             mLastOriginalText = label;
+             mLastModifiedText = mLastOriginalText;
+             mBreakPointsIntArray = StringMatcherUtility.getListOfBreakpoints(label, MATCHER);
+-- 
+2.34.1
+

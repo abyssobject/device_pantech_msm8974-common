@@ -1,0 +1,105 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 24 Dec 2026 07:48:34 +0900
+Subject: [PATCH] SF: let a display plane blend the window that asks for
+ background blur
+
+Only the layers below the window and the blur itself have to be drawn by
+RenderEngine. Falls back to client composition as before when HWC cannot
+use a plane (ef60 at 75 Hz: MDP5 bandwidth limit).
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+---
+ .../CompositionEngine/src/Output.cpp          | 42 +++++++++++++++++--
+ 1 file changed, 39 insertions(+), 3 deletions(-)
+
+diff --git a/services/surfaceflinger/CompositionEngine/src/Output.cpp b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+index 0afad98..3fdf45c 100644
+--- a/services/surfaceflinger/CompositionEngine/src/Output.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+@@ -877,6 +877,21 @@ void Output::setReleasedLayers(const compositionengine::CompositionRefreshArgs&)
+     // The base class does nothing with this call.
+ }
+ 
++namespace {
++
++// The blur behind a window is a property of what lies below it. When the window itself is an
++// ordinary buffer that a display plane can blend, only the layers below it and the blur have to be
++// drawn by RenderEngine. Anything RenderEngine must draw together with the content keeps the window
++// in client composition.
++bool canBlendBlurRequesterByHwc(const compositionengine::LayerFECompositionState& state) {
++    // forceClientComposition covers shadows, borders, stretch and post process effects.
++    return state.buffer != nullptr && state.backgroundBlurRadius > 0 && state.blurRegions.empty() &&
++            !state.forceClientComposition && !state.isTextureSamplingBehind && !state.isSecure &&
++            !state.hasProtectedContent;
++}
++
++} // namespace
++
+ void Output::updateCompositionState(const compositionengine::CompositionRefreshArgs& refreshArgs) {
+     SFTRACE_CALL();
+     ALOGV(__FUNCTION__);
+@@ -890,14 +905,22 @@ void Output::updateCompositionState(const compositionengine::CompositionRefreshA
+ 
+     auto* properties = getOverlaySupport();
+ 
++    bool isBottomLayer = true;
+     for (auto* layer : getOutputLayersOrderedByZ()) {
+         const ui::LayerStack outputLayerStack =
+                 layer->getOutput().getState().layerFilter.layerStack;
+         const bool layerForceClientComposition =
+                 refreshArgs.forcedClientCompositionLayerStacks.contains(outputLayerStack);
+ 
++        // With nothing below it there would be no client composition to carry the blur.
++        const auto* layerFEState = layer->getLayerFE().getCompositionState();
++        const bool blendedByHwc = mLayerRequestingBackgroundBlur == layer && !isBottomLayer &&
++                layerFEState && canBlendBlurRequesterByHwc(*layerFEState);
++        isBottomLayer = false;
++
+         layer->updateCompositionState(refreshArgs.updatingGeometryThisFrame,
+-                                      layerForceClientComposition || forceClientComposition,
++                                      layerForceClientComposition ||
++                                              (forceClientComposition && !blendedByHwc),
+                                       refreshArgs.internalDisplayRotationFlags,
+                                       properties ? properties->lutProperties : std::nullopt);
+ 
+@@ -1643,7 +1666,13 @@ std::vector<LayerFE::LayerSettings> Output::generateClientCompositionRequests(
+             }
+         }
+ 
+-        if (clientComposition || clearClientComposition) {
++        // A blur requesting window that HWC blends itself still needs its blur in the client
++        // target.
++        const bool blurOnly = !clientComposition && !clearClientComposition &&
++                layer == mLayerRequestingBackgroundBlur && !disableBlurForLayer && layerFEState &&
++                canBlendBlurRequesterByHwc(*layerFEState);
++
++        if (clientComposition || clearClientComposition || blurOnly) {
+             if (!overrideSettings) {
+                 LayerFE::ClientCompositionTargetSettings::BlurSetting blurSetting =
+                         disableBlurForLayer
+@@ -1684,13 +1713,20 @@ std::vector<LayerFE::LayerSettings> Output::generateClientCompositionRequests(
+                                        .viewport = outputState.layerStackSpace.getContent(),
+                                        .dataspace = outputDataspace,
+                                        .realContentIsVisible = realContentIsVisible,
+-                                       .clearContent = !clientComposition,
++                                       .clearContent = !clientComposition && !blurOnly,
+                                        .blurSetting = blurSetting,
+                                        .whitePointNits = layerState.whitePointNits,
+                                        .treat170mAsSrgb = outputState.treat170mAsSrgb,
+                                        .luts = luts};
+                 if (auto clientCompositionSettings =
+                             layerFE.prepareClientComposition(targetSettings)) {
++                    if (blurOnly) {
++                        // The content is not drawn, so a new buffer of this window must not
++                        // force the blur to be drawn again.
++                        clientCompositionSettings->source = {};
++                        clientCompositionSettings->bufferId = 0;
++                        clientCompositionSettings->frameNumber = 0;
++                    }
+                     clientCompositionLayers.push_back(std::move(*clientCompositionSettings));
+                     if (realContentIsVisible) {
+                         layer->editState().clientCompositionTimestamp = systemTime();
+-- 
+2.34.1
+
