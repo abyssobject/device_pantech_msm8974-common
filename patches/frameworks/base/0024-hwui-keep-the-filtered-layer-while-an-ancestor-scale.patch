@@ -1,0 +1,71 @@
+From ae7abd8309879efb1ec8e34227f2bcb3e45208c0 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 24 Dec 2026 01:15:06 +0900
+Subject: [PATCH] hwui: keep the filtered layer while an ancestor scales it
+
+updateSnapshotIfRequired() compares the clip in layer coordinates, which
+changes on every frame in which an ancestor scales or translates the node,
+so a blurred layer was filtered again although neither its content nor the
+filter had changed. While the whole layer is inside the clip, filter the
+full output bounds of the filter instead; that result stays valid.
+
+In the app drawer transition of the launcher (workspace and hotseat are
+blurred and scaled) 264 of 493 filter passes of the workspace layer were
+such repeats on ef60.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+---
+ libs/hwui/RenderNode.cpp | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/libs/hwui/RenderNode.cpp b/libs/hwui/RenderNode.cpp
+index 6cf476be6..2c7cf7ffb 100644
+--- a/libs/hwui/RenderNode.cpp
++++ b/libs/hwui/RenderNode.cpp
+@@ -396,6 +396,15 @@ std::optional<RenderNode::SnapshotResult> RenderNode::updateSnapshotIfRequired(
+     const auto subset = SkIRect::MakeWH(properties().getWidth(),
+                                         properties().getHeight());
+     uint32_t layerSurfaceGenerationId = layerSurface->generationID();
++    // The clip is in layer coordinates, so it moves whenever an ancestor scales or translates
++    // this node even though neither the layer nor the filter changed. While the whole layer is
++    // inside the clip, filter everything the filter can produce instead: that result covers any
++    // such clip and can be kept until the content or the filter changes.
++    SkIRect outputBounds = clipBounds;
++    if (imageFilter != nullptr && clipBounds.contains(subset) &&
++        imageFilter->canComputeFastBounds()) {
++        outputBounds = imageFilter->computeFastBounds(SkRect::Make(subset)).roundOut();
++    }
+     // If we don't have an ImageFilter just return the snapshot
+     if (imageFilter == nullptr) {
+         mSnapshotResult.snapshot = snapshot;
+@@ -405,23 +414,23 @@ std::optional<RenderNode::SnapshotResult> RenderNode::updateSnapshotIfRequired(
+         mTargetImageFilter = nullptr;
+         mTargetImageFilterLayerSurfaceGenerationId = 0;
+     } else if (mSnapshotResult.snapshot == nullptr || imageFilter != mTargetImageFilter.get() ||
+-               mImageFilterClipBounds != clipBounds ||
++               mImageFilterClipBounds != outputBounds ||
+                mTargetImageFilterLayerSurfaceGenerationId != layerSurfaceGenerationId) {
+         // Otherwise create a new snapshot with the given filter and snapshot
+ #ifdef __ANDROID__
+         if (context) {
+             mSnapshotResult.snapshot = SkImages::MakeWithFilter(
+-                    context, snapshot, imageFilter, subset, clipBounds, &mSnapshotResult.outSubset,
++                    context, snapshot, imageFilter, subset, outputBounds, &mSnapshotResult.outSubset,
+                     &mSnapshotResult.outOffset);
+         } else
+ #endif
+         {
+             mSnapshotResult.snapshot = SkImages::MakeWithFilter(
+-                    snapshot, imageFilter, subset, clipBounds, &mSnapshotResult.outSubset,
++                    snapshot, imageFilter, subset, outputBounds, &mSnapshotResult.outSubset,
+                     &mSnapshotResult.outOffset);
+         }
+         mTargetImageFilter = sk_ref_sp(imageFilter);
+-        mImageFilterClipBounds = clipBounds;
++        mImageFilterClipBounds = outputBounds;
+         mTargetImageFilterLayerSurfaceGenerationId = layerSurfaceGenerationId;
+     }
+ 
+-- 
+2.34.1
+

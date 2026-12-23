@@ -1,0 +1,61 @@
+From 0d4f51e8064b2da5d785b4fcbfb366d940c3e467 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 24 Dec 2026 01:15:06 +0900
+Subject: [PATCH] depth: create the workspace blur effect only when the radius
+ changes
+
+HWUI reuses the filtered layer only while it gets the same RenderEffect.
+A new object was set on every depth update, also while the radius stayed at
+its maximum, so workspace and hotseat were blurred again on every frame.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+---
+ .../statehandlers/LauncherDepthController.kt  | 25 +++++++++++++------
+ 1 file changed, 17 insertions(+), 8 deletions(-)
+
+diff --git a/quickstep/src/com/android/launcher3/statehandlers/LauncherDepthController.kt b/quickstep/src/com/android/launcher3/statehandlers/LauncherDepthController.kt
+index 4c543a4..9730eec 100644
+--- a/quickstep/src/com/android/launcher3/statehandlers/LauncherDepthController.kt
++++ b/quickstep/src/com/android/launcher3/statehandlers/LauncherDepthController.kt
+@@ -31,6 +31,9 @@ class LauncherDepthController(
+     blurState: ListenableRef<Boolean>,
+ ) : DepthController<LauncherState, QuickstepLauncher>(launcher, blurState) {
+ 
++    private var blurEffectRadius = 0
++    private var blurEffect: RenderEffect? = null
++
+     override fun shouldBlur(): Boolean {
+         return super.shouldBlur() && !Flags.allAppsSurface()
+     }
+@@ -53,14 +56,20 @@ class LauncherDepthController(
+         val shouldBlurWorkspace =
+             stateManager.currentStableState.shouldBlurWorkspace(launcher, targetState)
+ 
+-        val blurEffect =
+-            if (shouldBlurWorkspace && mCurrentBlur > 0)
+-                RenderEffect.createBlurEffect(
+-                    mCurrentBlur.toFloat(),
+-                    mCurrentBlur.toFloat(),
+-                    Shader.TileMode.DECAL,
+-                ) // If blur is not desired, clear the blur effect from the depth targets.
+-            else null
++        // HWUI keeps the filtered layer only while it is handed the same RenderEffect object, so
++        // create a new one only when the radius changes. A radius of 0 clears the effect.
++        val radius = if (shouldBlurWorkspace) mCurrentBlur else 0
++        if (radius != blurEffectRadius) {
++            blurEffectRadius = radius
++            blurEffect =
++                if (radius > 0)
++                    RenderEffect.createBlurEffect(
++                        radius.toFloat(),
++                        radius.toFloat(),
++                        Shader.TileMode.DECAL,
++                    )
++                else null
++        }
+         Log.d(
+             TAG,
+             "shouldBlurWorkspace: $shouldBlurWorkspace" +
+-- 
+2.34.1
+
