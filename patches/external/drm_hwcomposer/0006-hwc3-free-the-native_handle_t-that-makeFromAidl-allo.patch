@@ -1,0 +1,94 @@
+From 2f16001f773e51587cfa87fae7b01892fbb728d5 Mon Sep 17 00:00:00 2001
+From: ef60-port <ef60-port@localhost>
+Date: Thu, 24 Dec 2026 18:25:20 +0900
+Subject: [PATCH] hwc3: free the native_handle_t that makeFromAidl() allocates
+
+ComposerClient converts every AIDL NativeHandle it receives with
+makeFromAidl() and never calls native_handle_delete() on the result. The
+buffer cache keeps its own imported clone, so the temporary allocation
+(156 bytes for a minigbm handle) is leaked on each buffer registration:
+about 18 per screen off/on cycle on ef60, growing as long as the composer
+runs.
+
+Own the temporary handle with a unique_ptr that only deletes it; the fds
+still belong to the AIDL object.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Change-Id: Ida5d4cbcd2f37f8b174d65f0c1db153b951b758a
+---
+ hwc3/ComposerClient.cpp | 28 ++++++++++++++++++++++++----
+ 1 file changed, 24 insertions(+), 4 deletions(-)
+
+diff --git a/hwc3/ComposerClient.cpp b/hwc3/ComposerClient.cpp
+index 0e5d7d9..ef210b9 100644
+--- a/hwc3/ComposerClient.cpp
++++ b/hwc3/ComposerClient.cpp
+@@ -87,6 +87,19 @@ using AidlOutputType = aidl::android::hardware::graphics::composer3::OutputType;
+ #endif
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
++
++namespace {
++
++// makeFromAidl() allocates a native_handle_t that borrows the fds of the AIDL
++// object. The caller owns the allocation, but not the fds.
++struct NativeHandleDeleter {
++  void operator()(native_handle_t* handle) const {
++    native_handle_delete(handle);
++  }
++};
++using BorrowedFdsHandle = std::unique_ptr<native_handle_t, NativeHandleDeleter>;
++
++}  // namespace
+ namespace {
+ 
+ constexpr int kCtmRows = 4;
+@@ -643,8 +656,10 @@ void ComposerClient::DispatchLayerCommand(int64_t display_handle,
+   if (command.buffer) {
+     auto buffer_cache = GetBufferCache(display, *layer);
+     std::optional<buffer_handle_t> buffer_handle = std::nullopt;
++    BorrowedFdsHandle aidl_handle;
+     if (command.buffer->handle) {
+-      buffer_handle = ::android::makeFromAidl(*command.buffer->handle);
++      aidl_handle.reset(::android::makeFromAidl(*command.buffer->handle));
++      buffer_handle = aidl_handle.get();
+     }
+ 
+     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+@@ -1500,7 +1515,8 @@ ndk::ScopedAStatus ComposerClient::setReadbackBuffer(
+     return ToBinderStatus(hwc3::Error::kUnsupported);
+   }
+ 
+-  buffer_handle_t raw_buffer = ::android::makeFromAidl(aidl_buffer);
++  const BorrowedFdsHandle aidl_handle(::android::makeFromAidl(aidl_buffer));
++  buffer_handle_t raw_buffer = aidl_handle.get();
+   if (raw_buffer == nullptr) {
+     ALOGE("ComposerClient: Failed to convert AIDL handle to buffer_handle_t");
+     return ToBinderStatus(hwc3::Error::kBadParameter);
+@@ -1696,8 +1712,10 @@ void ComposerClient::ExecuteSetDisplayClientTarget(
+   auto buffer_cache = GetBufferCache(display, client_layer);
+ 
+   std::optional<buffer_handle_t> raw_buffer = std::nullopt;
++  BorrowedFdsHandle aidl_handle;
+   if (command.buffer.handle) {
+-    raw_buffer = ::android::makeFromAidl(*command.buffer.handle);
++    aidl_handle.reset(::android::makeFromAidl(*command.buffer.handle));
++    raw_buffer = aidl_handle.get();
+   }
+ 
+   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+@@ -1745,8 +1763,10 @@ void ComposerClient::ExecuteSetDisplayOutputBuffer(int64_t display_handle,
+   auto buffer_cache = GetBufferCache(display, *writeback_layer);
+ 
+   std::optional<buffer_handle_t> raw_buffer = std::nullopt;
++  BorrowedFdsHandle aidl_handle;
+   if (buffer.handle) {
+-    raw_buffer = ::android::makeFromAidl(*buffer.handle);
++    aidl_handle.reset(::android::makeFromAidl(*buffer.handle));
++    raw_buffer = aidl_handle.get();
+   }
+ 
+   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+-- 
+2.34.1
+
