@@ -290,16 +290,21 @@ static bool ce_ready(const char* ce_dir) {
     return ce_dir[0] != '\0' && access(ce_dir, R_OK | W_OK | X_OK) == 0;
 }
 
-static uint32_t engine_enrolled(const char* tpl) {
+/*
+ * Mask of the fingers in the template file, or -1 when the matcher cannot read
+ * it. A file that cannot be read is not an empty one: nothing may be deleted on
+ * the strength of that answer.
+ */
+static int64_t engine_enrolled(const char* tpl) {
     int list[MAX_FINGERS + 4], n;
     uint32_t mask = 0;
 
     if (access(tpl, F_OK) != 0)
-        return 0;
+        return errno == ENOENT ? 0 : -1;
     n = CS_GetEnrolledFingerList(tpl, list, MAX_FINGERS + 4);
     if (n < 0) {
         ALOGE("CS_GetEnrolledFingerList: %d", n);
-        return 0;
+        return -1;
     }
     if (n > MAX_FINGERS + 4)
         n = MAX_FINGERS + 4;
@@ -323,7 +328,7 @@ static void engine_drop_if_empty(const char* tpl) {
     char bak[PATH_MAX];
 
     if (access(tpl, F_OK) == 0 && engine_enrolled(tpl) != 0)
-        return;
+        return; /* fingers left, or unreadable */
     if (unlink(tpl) != 0 && errno != ENOENT)
         ALOGE("unlink template: %s", strerror(errno));
     if (snprintf(bak, sizeof(bak), "%s.bak", tpl) < (int)sizeof(bak) &&
@@ -341,6 +346,7 @@ static void sync_templates(fpc_dev_t* dev) {
     char ce[PATH_MAX], de[PATH_MAX], tpl[PATH_MAX];
     meta_t m;
     uint32_t have, stale;
+    int64_t listed;
 
     pthread_mutex_lock(&dev->lock);
     strlcpy(ce, dev->ce_dir, sizeof(ce));
@@ -351,7 +357,10 @@ static void sync_templates(fpc_dev_t* dev) {
 
     if (!ce_ready(ce))
         return;
-    have = engine_enrolled(tpl);
+    listed = engine_enrolled(tpl);
+    if (listed < 0)
+        return;
+    have = (uint32_t)listed;
     stale = have & ~m.enrolled;
     for (uint32_t fid = 1; fid <= MAX_FINGERS; fid++)
         if (stale & (1u << fid))
